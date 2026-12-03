@@ -107,6 +107,7 @@ class HomeServiceInitialButtonsConcurrencyTest {
                         .password("test")
                         .name("테스트 시니어")
                         .role(Role.PARENT)
+                        .healthInfoAgreed(true)
                         .build()
         );
         familyMemberRepository.saveAndFlush(

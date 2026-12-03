@@ -13,6 +13,7 @@ import com.example.senioron.domain.hospital.entity.HospitalReminderType;
 import com.example.senioron.domain.hospital.repository.HospitalRepository;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
@@ -45,6 +46,7 @@ public class HospitalService {
 
     private final HospitalRepository hospitalRepository;
     private final SeniorRepository seniorRepository;
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator;
     private final EntityManager entityManager;
     private final HomeWebSocketService homeWebSocketService;
 
@@ -338,10 +340,12 @@ public class HospitalService {
                 throw new BusinessException(ErrorCode.FORBIDDEN);
             }
 
+            seniorHealthInfoConsentValidator.validate(senior);
             return parentUser;
         }
 
         validateChildAccessToSenior(requester, senior);
+        seniorHealthInfoConsentValidator.validate(senior);
         return parentUser;
     }
 
@@ -353,7 +357,9 @@ public class HospitalService {
         Senior senior = getSeniorOrThrow(seniorId);
 
         validateChildAccessToSenior(requester, senior);
-        return getParentUserOrThrow(senior);
+        User parentUser = getParentUserOrThrow(senior);
+        seniorHealthInfoConsentValidator.validate(senior);
+        return parentUser;
     }
 
     private Senior getSeniorOrThrow(Long seniorId) {

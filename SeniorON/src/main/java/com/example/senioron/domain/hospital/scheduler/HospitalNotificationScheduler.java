@@ -9,6 +9,7 @@ import com.example.senioron.domain.hospital.entity.HospitalNotificationCheckpoin
 import com.example.senioron.domain.hospital.entity.HospitalReminderType;
 import com.example.senioron.domain.hospital.repository.HospitalNotificationCheckpointRepository;
 import com.example.senioron.domain.hospital.repository.HospitalRepository;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import jakarta.persistence.EntityManager;
@@ -44,6 +45,7 @@ public class HospitalNotificationScheduler {
     private final FcmSender fcmSender;
     private final PlatformTransactionManager transactionManager;
     private final EntityManager entityManager;
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator;
 
     @Scheduled(
             cron = "0 * * * * *",
@@ -379,11 +381,40 @@ public class HospitalNotificationScheduler {
 
         for (HospitalReminderNotification notification
                 : notifications) {
+
+            if (!seniorHealthInfoConsentValidator
+                    .isHealthInfoConsentGranted(
+                            notification.parentUserId()
+                    )) {
+                log.info(
+                        "건강정보 동의가 없어 병원 일정 알림 발송을 건너뜁니다. "
+                                + "parentUserId={}, hospitalId={}",
+                        notification.parentUserId(),
+                        notification.hospitalId()
+                );
+                continue;
+            }
+
             int successCount = 0;
             int failureCount = 0;
             int skippedCount = 0;
 
             for (DeviceTarget device : notification.devices()) {
+                if (!seniorHealthInfoConsentValidator
+                        .isHealthInfoConsentGranted(
+                                notification.parentUserId()
+                        )) {
+                    skippedCount++;
+
+                    log.info(
+                            "알림 발송 직전 건강정보 동의 철회가 확인되어 병원 일정 알림을 건너뜁니다. "
+                                    + "deviceId={}, hospitalId={}",
+                            device.deviceId(),
+                            notification.hospitalId()
+                    );
+                    continue;
+                }
+
                 String deviceToken = device.deviceToken();
 
                 if (deviceToken == null || deviceToken.isBlank()) {

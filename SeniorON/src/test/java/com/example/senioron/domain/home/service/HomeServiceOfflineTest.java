@@ -18,6 +18,7 @@ import com.example.senioron.domain.home.repository.HomeSettingRepository;
 import com.example.senioron.domain.hospital.repository.HospitalRepository;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.ManagerType;
 import com.example.senioron.domain.user.entity.RefreshToken;
 import com.example.senioron.domain.user.entity.Role;
@@ -62,6 +63,7 @@ class HomeServiceOfflineTest {
     private final FamilyMemberRepository familyMemberRepository = mock(FamilyMemberRepository.class);
     private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
     private final HomeWebSocketService homeWebSocketService = mock(HomeWebSocketService.class);
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator = mock(SeniorHealthInfoConsentValidator.class);
 
     private HomeService homeService;
     private User child;
@@ -80,7 +82,8 @@ class HomeServiceOfflineTest {
                 familyRepository,
                 familyMemberRepository,
                 refreshTokenRepository,
-                homeWebSocketService
+                homeWebSocketService,
+                seniorHealthInfoConsentValidator
         );
 
         child = User.builder()

@@ -3,6 +3,7 @@ package com.example.senioron.domain.medication.event;
 import com.example.senioron.domain.device.entity.Device;
 import com.example.senioron.domain.device.repository.DeviceRepository;
 import com.example.senioron.domain.event.util.FcmSender;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import jakarta.persistence.EntityManager;
@@ -24,6 +25,7 @@ public class MedicationEventListener {
     private final DeviceRepository deviceRepository;
     private final FcmSender fcmSender;
     private final EntityManager entityManager;
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator;
 
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
@@ -35,6 +37,19 @@ public class MedicationEventListener {
     public void handleMedicationChecked(
             MedicationCheckedEvent event
     ) {
+        if (!seniorHealthInfoConsentValidator
+                .isHealthInfoConsentGranted(
+                        event.parentUserId()
+                )) {
+            log.info(
+                    "건강정보 동의가 없어 자녀 복약 완료 알림 발송을 건너뜁니다. "
+                            + "parentUserId={}, medicationLogId={}",
+                    event.parentUserId(),
+                    event.medicationLogId()
+            );
+            return;
+        }
+
         List<Long> familyIds =
                 entityManager.createQuery(
                                 """
@@ -149,6 +164,21 @@ public class MedicationEventListener {
         int skippedCount = 0;
 
         for (Device childDevice : childDevices) {
+            if (!seniorHealthInfoConsentValidator
+                    .isHealthInfoConsentGranted(
+                            event.parentUserId()
+                    )) {
+                skippedCount++;
+
+                log.info(
+                        "알림 발송 직전 건강정보 동의 철회가 확인되어 자녀 복약 완료 알림을 건너뜁니다. "
+                                + "deviceId={}, medicationLogId={}",
+                        childDevice.getDeviceId(),
+                        event.medicationLogId()
+                );
+                continue;
+            }
+
             String deviceToken =
                     childDevice.getDeviceToken();
 

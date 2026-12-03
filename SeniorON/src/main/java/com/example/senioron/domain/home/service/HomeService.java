@@ -25,6 +25,7 @@ import com.example.senioron.domain.hospital.repository.HospitalRepository;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.entity.SeniorRelation;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.ManagerType;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
@@ -73,6 +74,7 @@ public class HomeService {
     private final RefreshTokenRepository refreshTokenRepository;
     private static final long DEVICE_OFFLINE_THRESHOLD_MINUTES = 18;
     private final HomeWebSocketService homeWebSocketService;
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator;
 
     private Home createHomeButton(
             User user,
@@ -286,7 +288,8 @@ public class HomeService {
             FamilyRepository familyRepository,
             FamilyMemberRepository familyMemberRepository,
             RefreshTokenRepository refreshTokenRepository,
-            HomeWebSocketService homeWebSocketService
+            HomeWebSocketService homeWebSocketService,
+            SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator
     ) {
         this.homeRepository = homeRepository;
         this.buttonOptionRepository = buttonOptionRepository;
@@ -299,6 +302,7 @@ public class HomeService {
         this.familyMemberRepository = familyMemberRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.homeWebSocketService = homeWebSocketService;
+        this.seniorHealthInfoConsentValidator = seniorHealthInfoConsentValidator;
     }
 
     /**
@@ -322,6 +326,8 @@ public class HomeService {
                         currentUser,
                         seniorId
                 );
+
+        seniorHealthInfoConsentValidator.validate(seniorProfile);
 
         User seniorUser =
                 seniorProfile.getParentUser();
@@ -681,6 +687,8 @@ public class HomeService {
             );
         }
 
+        seniorHealthInfoConsentValidator.validate(parent);
+
         boolean deviceDisconnected =
                 deviceRepository
                         .findFirstByUserOrderByLastConnectedAtDescDeviceIdDesc(
@@ -853,6 +861,8 @@ public class HomeService {
                         currentUser,
                         seniorId
                 );
+
+        seniorHealthInfoConsentValidator.validate(senior);
 
         User seniorUser =
                 getSeniorUser(

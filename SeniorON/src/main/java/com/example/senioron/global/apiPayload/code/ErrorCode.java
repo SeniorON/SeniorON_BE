@@ -176,6 +176,7 @@ public enum ErrorCode implements BaseCode {
 
     // Health Error
     HEALTH_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "HEALTH404", "건강 기록을 찾을 수 없습니다."),
+    HEALTH_INFO_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "HEALTH403", "시니어의 건강정보 제공 동의가 필요합니다."),
 
     // Hospital Error
     HOSPITAL_SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "HOSPITAL404", "병원 일정을 찾을 수 없습니다."),
