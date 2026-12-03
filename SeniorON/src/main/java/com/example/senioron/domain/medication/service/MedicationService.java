@@ -13,6 +13,7 @@ import com.example.senioron.domain.medication.repository.MedicationRepository;
 import com.example.senioron.domain.medication.support.MedicationFamilyAuthorization;
 import com.example.senioron.domain.medication.support.MedicationWeekdayUtils;
 import com.example.senioron.domain.senior.entity.Senior;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
@@ -49,6 +50,7 @@ public class MedicationService {
     private final MedicationLogRepository medicationLogRepository;
     private final MedicationLogService medicationLogService;
     private final MedicationFamilyAuthorization medicationFamilyAuthorization;
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator;
     private final HomeWebSocketService homeWebSocketService;
     private final MedicationWebSocketService medicationWebSocketService;
 
@@ -925,6 +927,7 @@ public class MedicationService {
                 );
             }
 
+            seniorHealthInfoConsentValidator.validate(senior);
             return parentUser;
         }
 
@@ -934,6 +937,7 @@ public class MedicationService {
                         senior
                 );
 
+        seniorHealthInfoConsentValidator.validate(senior);
         return parentUser;
     }
 
@@ -959,9 +963,12 @@ public class MedicationService {
                         senior
                 );
 
-        return medicationFamilyAuthorization
+        User parentUser = medicationFamilyAuthorization
                 .getParentUserOrThrow(
                         senior
                 );
+
+        seniorHealthInfoConsentValidator.validate(senior);
+        return parentUser;
     }
 }
