@@ -7,6 +7,7 @@ import com.example.senioron.domain.home.service.HomeWebSocketService;
 import com.example.senioron.domain.medication.entity.MedicationLog;
 import com.example.senioron.domain.medication.repository.MedicationLogRepository;
 import com.example.senioron.domain.medication.service.MedicationWebSocketService;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import jakarta.persistence.EntityManager;
@@ -42,6 +43,7 @@ public class MedicationNotificationScheduler {
     private final EntityManager entityManager;
     private final HomeWebSocketService homeWebSocketService;
     private final MedicationWebSocketService medicationWebSocketService;
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator;
 
     @Scheduled(
             cron = "0 * * * * *",
@@ -205,6 +207,19 @@ public class MedicationNotificationScheduler {
         for (ParentReminderNotification notification
                 : notifications) {
 
+            if (!seniorHealthInfoConsentValidator
+                    .isHealthInfoConsentGranted(
+                            notification.parentUserId()
+                    )) {
+                log.info(
+                        "건강정보 동의가 없어 부모 복약 알림 발송을 건너뜁니다. "
+                                + "parentUserId={}, medicationLogId={}",
+                        notification.parentUserId(),
+                        notification.medicationLogId()
+                );
+                continue;
+            }
+
             if (!isMedicationStillUntaken(
                     notification.medicationLogId()
             )) {
@@ -224,6 +239,22 @@ public class MedicationNotificationScheduler {
 
             for (DeviceTarget device :
                     notification.devices()) {
+
+                if (!seniorHealthInfoConsentValidator
+                        .isHealthInfoConsentGranted(
+                                notification.parentUserId()
+                        )) {
+                    skippedCount++;
+
+                    log.info(
+                            "알림 발송 직전 건강정보 동의 철회가 확인되어 부모 복약 알림을 건너뜁니다. "
+                                    + "deviceId={}, medicationLogId={}",
+                            device.deviceId(),
+                            notification.medicationLogId()
+                    );
+
+                    continue;
+                }
 
                 if (!isMedicationStillUntaken(
                         notification.medicationLogId()
@@ -641,6 +672,19 @@ public class MedicationNotificationScheduler {
         for (ChildMissedNotification notification :
                 notifications) {
 
+            if (!seniorHealthInfoConsentValidator
+                    .isHealthInfoConsentGranted(
+                            notification.parentUserId()
+                    )) {
+                log.info(
+                        "건강정보 동의가 없어 자녀 미복용 알림 발송을 건너뜁니다. "
+                                + "parentUserId={}, medicationLogId={}",
+                        notification.parentUserId(),
+                        notification.medicationLogId()
+                );
+                continue;
+            }
+
             if (!isMedicationStillUntaken(
                     notification.medicationLogId()
             )) {
@@ -678,6 +722,22 @@ public class MedicationNotificationScheduler {
 
             for (DeviceTarget device :
                     notification.devices()) {
+
+                if (!seniorHealthInfoConsentValidator
+                        .isHealthInfoConsentGranted(
+                                notification.parentUserId()
+                        )) {
+                    skippedCount++;
+
+                    log.info(
+                            "알림 발송 직전 건강정보 동의 철회가 확인되어 자녀 미복용 알림을 건너뜁니다. "
+                                    + "deviceId={}, medicationLogId={}",
+                            device.deviceId(),
+                            notification.medicationLogId()
+                    );
+
+                    continue;
+                }
 
                 if (!isMedicationStillUntaken(
                         notification.medicationLogId()

@@ -15,6 +15,7 @@ import com.example.senioron.domain.home.repository.*;
 import com.example.senioron.domain.hospital.repository.HospitalRepository;
 import com.example.senioron.domain.senior.entity.*;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.*;
 import com.example.senioron.domain.user.repository.*;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
@@ -51,6 +52,8 @@ class HomeServiceSeniorRelationTest {
             org.mockito.Mockito.mock(RefreshTokenRepository.class);
     private final HomeWebSocketService homeWebSocketService =
             org.mockito.Mockito.mock(HomeWebSocketService.class);
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator =
+            org.mockito.Mockito.mock(SeniorHealthInfoConsentValidator.class);
 
     private HomeService homeService;
 
@@ -67,7 +70,8 @@ class HomeServiceSeniorRelationTest {
                 familyRepository,
                 familyMemberRepository,
                 refreshTokenRepository,
-                homeWebSocketService
+                homeWebSocketService,
+                seniorHealthInfoConsentValidator
         );
     }
 

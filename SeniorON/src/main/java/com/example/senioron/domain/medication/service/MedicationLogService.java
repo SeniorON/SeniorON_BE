@@ -14,6 +14,7 @@ import com.example.senioron.domain.medication.repository.MedicationRepository;
 import com.example.senioron.domain.medication.support.MedicationFamilyAuthorization;
 import com.example.senioron.domain.medication.support.MedicationWeekdayUtils;
 import com.example.senioron.domain.senior.entity.Senior;
+import com.example.senioron.domain.senior.support.SeniorHealthInfoConsentValidator;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
@@ -63,6 +64,7 @@ public class MedicationLogService {
     private final MedicationRepository medicationRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final MedicationFamilyAuthorization medicationFamilyAuthorization;
+    private final SeniorHealthInfoConsentValidator seniorHealthInfoConsentValidator;
     private final HomeWebSocketService homeWebSocketService;
     private final MedicationWebSocketService medicationWebSocketService;
     private final EntityManager entityManager;
@@ -82,6 +84,8 @@ public class MedicationLogService {
                     ErrorCode.FORBIDDEN
             );
         }
+
+        seniorHealthInfoConsentValidator.validate(parentUser);
 
         return getDailyMedicationSchedules(
                 parentUser,
@@ -110,6 +114,8 @@ public class MedicationLogService {
                         requester,
                         seniorId
                 );
+
+        seniorHealthInfoConsentValidator.validate(parentUser);
 
         return getDailyMedicationSchedules(
                 parentUser,
@@ -140,6 +146,8 @@ public class MedicationLogService {
                         requester,
                         seniorId
                 );
+
+        seniorHealthInfoConsentValidator.validate(parentUser);
 
         return getMonthlyMedicationSchedules(
                 parentUser,
@@ -392,6 +400,8 @@ public class MedicationLogService {
             );
         }
 
+        seniorHealthInfoConsentValidator.validate(parentUser);
+
         LocalDateTime now =
                 LocalDateTime.now(
                         KOREA_ZONE_ID
@@ -454,6 +464,8 @@ public class MedicationLogService {
                     ErrorCode.FORBIDDEN
             );
         }
+
+        seniorHealthInfoConsentValidator.validate(parentUser);
 
         MedicationLog medicationLog =
                 medicationLogRepository
