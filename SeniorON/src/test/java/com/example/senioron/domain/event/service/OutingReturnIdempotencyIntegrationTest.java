@@ -2,6 +2,7 @@ package com.example.senioron.domain.event.service;
 
 import com.example.senioron.domain.event.dto.request.OutingReturnRequest;
 import com.example.senioron.domain.event.entity.Event;
+import com.example.senioron.domain.event.entity.OutingDetectionType;
 import com.example.senioron.domain.event.entity.OutingPhase;
 import com.example.senioron.domain.event.repository.EventRepository;
 import com.example.senioron.domain.event.util.GeocodingClient;
@@ -11,6 +12,7 @@ import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.repository.UserRepository;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +91,26 @@ class OutingReturnIdempotencyIntegrationTest {
         service.createOutingReturnEvent(another, request("shared", OutingPhase.RETURN));
         assertThat(events.count()).isEqualTo(4);
         verify(notifications, times(4)).createFormEvent(any(Event.class));
+    }
+
+    @Test
+    void explicitlyProvidedTransitionIsPersistedForOutingReturn() {
+        var request = OutingReturnRequest.builder()
+                .phase(OutingPhase.OUTING)
+                .detectionType(OutingDetectionType.TRANSITION)
+                .latitude(new BigDecimal("37.5665"))
+                .longitude(new BigDecimal("126.9780"))
+                .deviceBattery(100)
+                .clientEventId("explicit-transition")
+                .detectedAt(OffsetDateTime.parse("2026-12-05T21:29:00+09:00"))
+                .build();
+
+        var response = service.createOutingReturnEvent(parent, request);
+        Event persisted = events.findById(response.getId()).orElseThrow();
+
+        assertThat(persisted.getPhase()).isEqualTo(OutingPhase.OUTING);
+        assertThat(persisted.getDetectionType()).isEqualTo(OutingDetectionType.TRANSITION);
+        assertThat(persisted.getClientEventId()).isEqualTo("explicit-transition");
     }
 
     private OutingReturnRequest request(String key, OutingPhase phase) {
