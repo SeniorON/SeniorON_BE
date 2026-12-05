@@ -60,6 +60,7 @@ public enum ErrorCode implements BaseCode {
     INVALID_BIRTH_DATE(HttpStatus.BAD_REQUEST, "USER400_16", "생년월일이 올바르지 않습니다."),
     INVALID_SOCIAL_TOKEN(HttpStatus.BAD_REQUEST, "USER400_17", "유효하지 않거나 만료된 소셜 토큰입니다."),
     ROLE_CHANGE_AFTER_ONBOARDING_FORBIDDEN(HttpStatus.FORBIDDEN, "USER403_2", "온보딩 이후에는 역할을 변경할 수 없습니다."),
+    ACTIVE_POLICY_VERSION_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR, "POLICY500", "시행 중인 약관 버전을 찾을 수 없습니다."),
 
     // Admin Error
     ADMIN_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN404", "관리자를 찾을 수 없습니다."),

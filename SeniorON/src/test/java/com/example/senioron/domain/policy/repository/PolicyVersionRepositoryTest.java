@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.senioron.domain.policy.entity.PolicyType;
 import com.example.senioron.domain.policy.entity.PolicyVersion;
 import com.example.senioron.domain.policy.entity.UserConsentHistory;
+import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.repository.UserRepository;
@@ -64,11 +65,60 @@ class PolicyVersionRepositoryTest {
         assertThat(userConsentHistoryRepository.count()).isEqualTo(2L);
     }
 
+    @Test
+    void recordsConsentChangeAgainstLatestEffectivePolicyVersion() {
+        User user = userRepository.saveAndFlush(User.builder()
+                .loginId("consent-policy-" + UUID.randomUUID())
+                .email("consent-policy-" + UUID.randomUUID() + "@test.com")
+                .password("encoded-password")
+                .name("테스트 사용자")
+                .role(Role.PARENT)
+                .build());
+        LocalDateTime now = LocalDateTime.now();
+        policyVersionRepository.saveAndFlush(policyVersion(
+                PolicyType.HEALTH_INFO,
+                "2026-01-01",
+                now.minusDays(1)
+        ));
+        PolicyVersion current = policyVersionRepository.saveAndFlush(policyVersion(
+                PolicyType.HEALTH_INFO,
+                "2026-12-01",
+                now.minusMinutes(1)
+        ));
+        policyVersionRepository.saveAndFlush(policyVersion(
+                PolicyType.HEALTH_INFO,
+                "2027-01-01",
+                now.plusDays(1)
+        ));
+
+        UserConsentHistoryService userConsentHistoryService = new UserConsentHistoryService(
+                policyVersionRepository,
+                userConsentHistoryRepository
+        );
+        userConsentHistoryService.recordConsentChange(user, PolicyType.HEALTH_INFO, true);
+
+        assertThat(userConsentHistoryRepository.findAll())
+                .singleElement()
+                .satisfies(history -> {
+                    assertThat(history.getPolicyVersion().getPolicyVersionId())
+                            .isEqualTo(current.getPolicyVersionId());
+                    assertThat(history.getAgreed()).isTrue();
+                });
+    }
+
     private PolicyVersion policyVersion(PolicyType policyType, String version) {
+        return policyVersion(policyType, version, LocalDateTime.of(2026, 12, 5, 0, 0));
+    }
+
+    private PolicyVersion policyVersion(
+            PolicyType policyType,
+            String version,
+            LocalDateTime effectiveAt
+    ) {
         return PolicyVersion.builder()
                 .policyType(policyType)
                 .version(version)
-                .effectiveAt(LocalDateTime.of(2026, 12, 5, 0, 0))
+                .effectiveAt(effectiveAt)
                 .contentUrl("https://senioron.site/policies/" + policyType.name().toLowerCase())
                 .build();
     }

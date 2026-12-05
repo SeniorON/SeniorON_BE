@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 
 import com.example.senioron.domain.device.service.DeviceService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
+import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.socialaccount.client.KakaoUserClient;
 import com.example.senioron.domain.socialaccount.dto.kakao.response.KakaoUserInfo;
 import com.example.senioron.domain.socialaccount.dto.request.SocialSignupRequest;
@@ -64,6 +65,8 @@ class SocialSignupServiceTest {
     private final JwtUtil jwtUtil = mock(JwtUtil.class);
     private final InactivitySettingService inactivitySettingService = mock(InactivitySettingService.class);
     private final DeviceService deviceService = mock(DeviceService.class);
+    private final UserConsentHistoryService userConsentHistoryService =
+            mock(UserConsentHistoryService.class);
 
     private SocialSignupService socialSignupService;
 
@@ -75,7 +78,8 @@ class SocialSignupServiceTest {
                 refreshTokenService,
                 jwtUtil,
                 inactivitySettingService,
-                deviceService
+                deviceService,
+                userConsentHistoryService
         );
         socialSignupService = new SocialSignupService(
                 kakaoUserClient,
@@ -118,6 +122,7 @@ class SocialSignupServiceTest {
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).saveAndFlush(userCaptor.capture());
         assertThat(userCaptor.getValue().getHealthInfoAgreed()).isFalse();
+        verify(userConsentHistoryService).recordSignupConsents(userCaptor.getValue());
         assertThat(userCaptor.getValue().getLocationInfoAgreed()).isFalse();
         assertThat(userCaptor.getValue().getFamilyInfoProvisionAgreed()).isTrue();
         verify(socialAccountRepository).saveAndFlush(any(SocialAccount.class));

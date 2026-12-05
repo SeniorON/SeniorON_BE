@@ -23,6 +23,8 @@ import com.example.senioron.domain.user.entity.SignupEmailVerificationCode;
 import com.example.senioron.domain.device.service.DeviceCredentialIssueResult;
 import com.example.senioron.domain.device.service.DeviceService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
+import com.example.senioron.domain.policy.entity.PolicyType;
+import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.socialaccount.repository.SocialAccountRepository;
 import com.example.senioron.domain.user.entity.ManagerType;
 import com.example.senioron.domain.user.entity.Role;
@@ -78,6 +80,7 @@ public class UserService {
     private final ApplicationEventPublisher eventPublisher;
     private final EmailVerificationRateLimitService emailVerificationRateLimitService;
     private final FamilyPhotoWithdrawalService familyPhotoWithdrawalService;
+    private final UserConsentHistoryService userConsentHistoryService;
 
     // 아이디 중복 확인 서비스
     public LoginIdCheckResponse checkLoginId(String loginId) {
@@ -133,6 +136,7 @@ public class UserService {
                 .build();
 
         User savedUser = userRepository.save(user);
+        userConsentHistoryService.recordSignupConsents(savedUser);
         inactivitySettingService.createDefaultSetting(savedUser);
         signupEmailVerificationCodeRepository.delete(verificationCode);
 
@@ -338,6 +342,11 @@ public class UserService {
 
         User user = findAuthenticatedUserForUpdate(principal);
         user.updateHealthInfoAgreement(request.getMedicationConsent());
+        userConsentHistoryService.recordConsentChange(
+                user,
+                PolicyType.HEALTH_INFO,
+                request.getMedicationConsent()
+        );
 
         return MedicationConsentResponse.builder()
                 .medicationConsent(user.getHealthInfoAgreed())
@@ -501,6 +510,11 @@ public class UserService {
                 SignupTermsAgreementValidator.validateParentLocationInfo(request.getAgreeLocationInfo());
                 validateNoOtherParentMembership(user);
                 user.updateLocationInfoAgreement(request.getAgreeLocationInfo());
+                userConsentHistoryService.recordConsentChange(
+                        user,
+                        PolicyType.LOCATION_INFO,
+                        request.getAgreeLocationInfo()
+                );
             }
             user.updateRole(requestedRole);
         }

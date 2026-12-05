@@ -22,6 +22,8 @@ import com.example.senioron.domain.family.repository.FamilyRepository;
 import com.example.senioron.domain.family.service.FamilyConnectionService;
 import com.example.senioron.domain.family.service.FamilyPhotoWithdrawalService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
+import com.example.senioron.domain.policy.entity.PolicyType;
+import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.entity.SeniorRelation;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
@@ -96,6 +98,8 @@ class UserServiceTest {
     private final FamilyConnectionService familyConnectionService = mock(FamilyConnectionService.class);
     private final FamilyPhotoWithdrawalService familyPhotoWithdrawalService =
             mock(FamilyPhotoWithdrawalService.class);
+    private final UserConsentHistoryService userConsentHistoryService =
+            mock(UserConsentHistoryService.class);
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final EmailVerificationRateLimitService emailVerificationRateLimitService =
@@ -131,7 +135,8 @@ class UserServiceTest {
                 deviceService,
                 eventPublisher,
                 emailVerificationRateLimitService,
-                familyPhotoWithdrawalService
+                familyPhotoWithdrawalService,
+                userConsentHistoryService
         );
     }
 
@@ -163,6 +168,7 @@ class UserServiceTest {
         assertThat(savedUser.getLocationInfoAgreed()).isFalse();
         assertThat(savedUser.getFamilyInfoProvisionAgreed()).isTrue();
         assertThat(response.getRole()).isEqualTo(Role.CHILD);
+        verify(userConsentHistoryService).recordSignupConsents(savedUser);
         verify(signupEmailVerificationCodeRepository).delete(savedCode);
     }
 
@@ -416,6 +422,11 @@ class UserServiceTest {
         assertThat(response.getRole()).isEqualTo(Role.PARENT);
         assertThat(child.getRole()).isEqualTo(Role.PARENT);
         assertThat(child.getLocationInfoAgreed()).isTrue();
+        verify(userConsentHistoryService).recordConsentChange(
+                child,
+                PolicyType.LOCATION_INFO,
+                true
+        );
     }
 
     @Test
@@ -1424,6 +1435,11 @@ class UserServiceTest {
 
         assertThat(response.isMedicationConsent()).isEqualTo(requestedValue);
         assertThat(user.getHealthInfoAgreed()).isEqualTo(requestedValue);
+        verify(userConsentHistoryService).recordConsentChange(
+                user,
+                PolicyType.HEALTH_INFO,
+                requestedValue
+        );
     }
 
     private MedicationConsentUpdateRequest createMedicationConsentUpdateRequest(Boolean medicationConsent) {
