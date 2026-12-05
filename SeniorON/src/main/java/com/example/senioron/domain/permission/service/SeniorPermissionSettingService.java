@@ -1,6 +1,9 @@
 package com.example.senioron.domain.permission.service;
 
 import com.example.senioron.domain.family.repository.FamilyMemberRepository;
+import com.example.senioron.domain.device.repository.DeviceRepository;
+import com.example.senioron.domain.event.entity.EventType;
+import com.example.senioron.domain.event.repository.EventRepository;
 import com.example.senioron.domain.permission.dto.request.SeniorPermissionSettingUpdateRequest;
 import com.example.senioron.domain.permission.dto.response.SeniorPermissionSettingResponse;
 import com.example.senioron.domain.permission.entity.SeniorPermissionSetting;
@@ -13,6 +16,7 @@ import com.example.senioron.domain.user.repository.UserRepository;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
 import com.example.senioron.global.apiPayload.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
+import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +30,8 @@ public class SeniorPermissionSettingService {
     private final SeniorRepository seniorRepository;
     private final UserRepository userRepository;
     private final FamilyMemberRepository familyMemberRepository;
+    private final DeviceRepository deviceRepository;
+    private final EventRepository eventRepository;
 
     @Transactional
     public SeniorPermissionSettingResponse getSetting(User principal, Long seniorId) {
@@ -62,7 +68,26 @@ public class SeniorPermissionSettingService {
                 .orElseGet(() -> createDefaultSetting(senior));
 
         setting.update(request.getLocationEnabled(), request.getInactivityDetectionEnabled());
+
+        if (Boolean.FALSE.equals(request.getLocationEnabled())) {
+            // 뒤따르는 벌크 삭제 쿼리가 영속성 컨텍스트를 비우더라도 OFF 설정이 먼저 반영되도록 한다.
+            seniorPermissionSettingRepository.saveAndFlush(setting);
+            clearLocationInformation(senior);
+        }
+
         return SeniorPermissionSettingResponse.from(setting);
+    }
+
+    private void clearLocationInformation(Senior senior) {
+        User parentUser = senior.getParentUser();
+        if (parentUser != null) {
+            deviceRepository.clearLocationByUser(parentUser);
+        }
+
+        eventRepository.clearLocationBySeniorAndEventTypes(
+                senior,
+                List.of(EventType.OUTING_RETURN, EventType.SOS, EventType.INACTIVITY)
+        );
     }
 
     private SeniorPermissionSetting createDefaultSetting(Senior senior) {

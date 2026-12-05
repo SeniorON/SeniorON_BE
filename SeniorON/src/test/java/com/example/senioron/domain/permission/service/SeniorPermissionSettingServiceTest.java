@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.example.senioron.domain.family.entity.Family;
 import com.example.senioron.domain.family.repository.FamilyMemberRepository;
+import com.example.senioron.domain.device.repository.DeviceRepository;
+import com.example.senioron.domain.event.repository.EventRepository;
 import com.example.senioron.domain.permission.dto.request.SeniorPermissionSettingUpdateRequest;
 import com.example.senioron.domain.permission.dto.response.SeniorPermissionSettingResponse;
 import com.example.senioron.domain.permission.entity.SeniorPermissionSetting;
@@ -34,13 +36,19 @@ class SeniorPermissionSettingServiceTest {
     private final UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
     private final FamilyMemberRepository familyMemberRepository =
             org.mockito.Mockito.mock(FamilyMemberRepository.class);
+    private final DeviceRepository deviceRepository =
+            org.mockito.Mockito.mock(DeviceRepository.class);
+    private final EventRepository eventRepository =
+            org.mockito.Mockito.mock(EventRepository.class);
 
     private final SeniorPermissionSettingService service =
             new SeniorPermissionSettingService(
                     settingRepository,
                     seniorRepository,
                     userRepository,
-                    familyMemberRepository
+                    familyMemberRepository,
+                    deviceRepository,
+                    eventRepository
             );
 
     @Test

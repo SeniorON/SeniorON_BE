@@ -3,6 +3,7 @@ package com.example.senioron.domain.event.repository;
 import com.example.senioron.domain.event.entity.Event;
 import com.example.senioron.domain.event.entity.EventType;
 import com.example.senioron.domain.senior.entity.Senior;
+import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -20,6 +21,38 @@ public interface EventRepository extends JpaRepository<Event, Long> {
 
     @Modifying
     @Transactional
+    @Query("""
+            UPDATE Event e
+            SET e.address = :address
+            WHERE e.eventId = :eventId
+              AND NOT EXISTS (
+                  SELECT setting.seniorId
+                  FROM SeniorPermissionSetting setting
+                  WHERE setting.senior = e.senior
+                    AND setting.locationEnabled = false
+              )
+            """)
+    int updateAddressByEventIdWhenLocationSharingEnabled(
+            @Param("eventId") Long eventId,
+            @Param("address") String address
+    );
+
+    @Modifying
+    @Transactional
     @Query("UPDATE Event e SET e.address = :address WHERE e.eventId = :eventId")
     int updateAddressByEventId(@Param("eventId") Long eventId, @Param("address") String address);
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            UPDATE Event e
+            SET e.latitude = null,
+                e.longitude = null,
+                e.address = null
+            WHERE e.senior = :senior
+              AND e.eventType IN :eventTypes
+            """)
+    int clearLocationBySeniorAndEventTypes(
+            @Param("senior") Senior senior,
+            @Param("eventTypes") Collection<EventType> eventTypes
+    );
 }

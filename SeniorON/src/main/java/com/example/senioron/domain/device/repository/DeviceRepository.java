@@ -58,4 +58,14 @@ public interface DeviceRepository
             User user
     );
 
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            UPDATE Device d
+            SET d.latitude = null,
+                d.longitude = null,
+                d.lastLocationUpdatedAt = null
+            WHERE d.user = :user
+            """)
+    int clearLocationByUser(@Param("user") User user);
+
 }
