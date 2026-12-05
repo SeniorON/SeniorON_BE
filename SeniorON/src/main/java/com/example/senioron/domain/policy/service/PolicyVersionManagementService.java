@@ -1,9 +1,5 @@
 package com.example.senioron.domain.policy.service;
 
-import com.example.senioron.domain.admin.entity.Admin;
-import com.example.senioron.domain.admin.entity.AdminActivityTargetType;
-import com.example.senioron.domain.admin.entity.AdminActivityType;
-import com.example.senioron.domain.admin.service.AdminActivityLogService;
 import com.example.senioron.domain.policy.dto.request.PolicyVersionCreateRequest;
 import com.example.senioron.domain.policy.dto.response.PolicyVersionResponse;
 import com.example.senioron.domain.policy.entity.PolicyVersion;
@@ -21,14 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class PolicyVersionManagementService {
 
     private final PolicyVersionRepository policyVersionRepository;
-    private final AdminActivityLogService adminActivityLogService;
 
     @Transactional
-    public PolicyVersionResponse register(
-            Admin actor,
-            PolicyVersionCreateRequest request,
-            String ipAddress
-    ) {
+    public PolicyVersionResponse register(PolicyVersionCreateRequest request) {
         AppVersion requestedVersion = parseAppVersion(request.version());
         boolean duplicateVersion = policyVersionRepository.findAllByPolicyType(request.policyType()).stream()
                 .map(policyVersion -> parseAppVersion(policyVersion.getVersion()))
@@ -48,16 +39,6 @@ public class PolicyVersionManagementService {
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.DUPLICATE_POLICY_VERSION);
         }
-
-        adminActivityLogService.record(
-                actor,
-                AdminActivityType.POLICY_VERSION_REGISTERED,
-                AdminActivityTargetType.POLICY_VERSION,
-                policyVersion.getPolicyVersionId(),
-                request.policyType().name(),
-                "약관 버전을 등록했습니다. (" + request.policyType() + " " + request.version() + ")",
-                ipAddress
-        );
 
         return PolicyVersionResponse.from(policyVersion);
     }
