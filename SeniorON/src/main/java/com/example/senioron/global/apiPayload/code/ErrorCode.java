@@ -136,6 +136,7 @@ public enum ErrorCode implements BaseCode {
     SENIOR_PERMISSION_SETTING_PARENT_ONLY(HttpStatus.FORBIDDEN, "SENIOR_PERMISSION403", "부모 계정만 시니어 권한 설정을 변경할 수 있습니다."),
     SENIOR_PERMISSION_SETTING_UPDATE_EMPTY(HttpStatus.BAD_REQUEST, "SENIOR_PERMISSION400", "변경할 권한 설정을 하나 이상 입력해 주세요."),
     SENIOR_LOCATION_SHARING_DISABLED(HttpStatus.FORBIDDEN, "SENIOR_PERMISSION403_1", "시니어가 위치 공유를 허용하지 않았습니다."),
+    LOCATION_INFO_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "LOCATION403", "시니어의 위치정보 제공 동의가 필요합니다."),
 
     // Family Error
     FAMILY_NOT_FOUND(HttpStatus.NOT_FOUND, "FAMILY404", "가족 정보를 찾을 수 없습니다."),

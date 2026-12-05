@@ -208,6 +208,20 @@ class SeniorPermissionSettingControllerIntegrationTest {
     }
 
     @Test
+    void withdrawnLocationInfoConsentReturnsConsentErrorInsteadOfLocationSharingError() throws Exception {
+        User consentWithdrawnParent = users.findById(parent.getUsersId()).orElseThrow();
+        consentWithdrawnParent.updateLocationInfoAgreement(false);
+        users.saveAndFlush(consentWithdrawnParent);
+        entityManager.clear();
+
+        mvc.perform(get("/api/devices/location")
+                        .header("Authorization", auth(child))
+                        .param("seniorId", senior.getSeniorId().toString()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED.getCode()));
+    }
+
+    @Test
     void turningLocationOnAllowsOnlyNewLocationToBeStored() throws Exception {
         Device device = devices.save(Device.builder()
                 .user(parent)
