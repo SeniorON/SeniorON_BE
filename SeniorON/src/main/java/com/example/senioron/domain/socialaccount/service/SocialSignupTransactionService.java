@@ -63,7 +63,7 @@ public class SocialSignupTransactionService {
         validateSignupInput(request);
 
         User user = createUser(request, email);
-        userConsentHistoryService.recordSignupConsents(user);
+        userConsentHistoryService.recordSignupConsents(user, request.getAppVersion());
         SocialAccount socialAccount = createSocialAccount(request.getProvider(), providerId, user);
         log.info("[SOCIAL_SIGNUP] default setting creation start");
         try {

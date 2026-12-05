@@ -66,7 +66,7 @@ class PolicyVersionRepositoryTest {
     }
 
     @Test
-    void recordsConsentChangeAgainstLatestEffectivePolicyVersion() {
+    void recordsConsentChangeAgainstLatestRegisteredVersionNotGreaterThanAppVersion() {
         User user = userRepository.saveAndFlush(User.builder()
                 .loginId("consent-policy-" + UUID.randomUUID())
                 .email("consent-policy-" + UUID.randomUUID() + "@test.com")
@@ -77,17 +77,17 @@ class PolicyVersionRepositoryTest {
         LocalDateTime now = LocalDateTime.now();
         policyVersionRepository.saveAndFlush(policyVersion(
                 PolicyType.HEALTH_INFO,
-                "2026-01-01",
+                "1.0.0",
                 now.minusDays(1)
         ));
         PolicyVersion current = policyVersionRepository.saveAndFlush(policyVersion(
                 PolicyType.HEALTH_INFO,
-                "2026-12-01",
+                "1.0.1",
                 now.minusMinutes(1)
         ));
         policyVersionRepository.saveAndFlush(policyVersion(
                 PolicyType.HEALTH_INFO,
-                "2027-01-01",
+                "1.0.2",
                 now.plusDays(1)
         ));
 
@@ -95,7 +95,7 @@ class PolicyVersionRepositoryTest {
                 policyVersionRepository,
                 userConsentHistoryRepository
         );
-        userConsentHistoryService.recordConsentChange(user, PolicyType.HEALTH_INFO, true);
+        userConsentHistoryService.recordConsentChange(user, PolicyType.HEALTH_INFO, true, "1.0.1");
 
         assertThat(userConsentHistoryRepository.findAll())
                 .singleElement()
@@ -104,6 +104,32 @@ class PolicyVersionRepositoryTest {
                             .isEqualTo(current.getPolicyVersionId());
                     assertThat(history.getAgreed()).isTrue();
                 });
+    }
+
+    @Test
+    void skipsDuplicateConsentHistoryButRecordsSameConsentForRevisedPolicy() {
+        User user = userRepository.saveAndFlush(User.builder()
+                .loginId("consent-revision-" + UUID.randomUUID())
+                .email("consent-revision-" + UUID.randomUUID() + "@test.com")
+                .password("encoded-password")
+                .name("테스트 사용자")
+                .role(Role.PARENT)
+                .build());
+        policyVersionRepository.saveAndFlush(policyVersion(PolicyType.HEALTH_INFO, "1.0.0"));
+        policyVersionRepository.saveAndFlush(policyVersion(PolicyType.HEALTH_INFO, "1.0.1"));
+        UserConsentHistoryService userConsentHistoryService = new UserConsentHistoryService(
+                policyVersionRepository,
+                userConsentHistoryRepository
+        );
+
+        userConsentHistoryService.recordConsentChange(user, PolicyType.HEALTH_INFO, true, "1.0.0");
+        userConsentHistoryService.recordConsentChange(user, PolicyType.HEALTH_INFO, true, "1.0.0");
+        userConsentHistoryService.recordConsentChange(user, PolicyType.HEALTH_INFO, true, "1.0.1");
+
+        assertThat(userConsentHistoryRepository.findAll())
+                .hasSize(2)
+                .extracting(history -> history.getPolicyVersion().getVersion())
+                .containsExactlyInAnyOrder("1.0.0", "1.0.1");
     }
 
     private PolicyVersion policyVersion(PolicyType policyType, String version) {

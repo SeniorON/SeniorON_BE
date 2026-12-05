@@ -122,7 +122,7 @@ class SocialSignupServiceTest {
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).saveAndFlush(userCaptor.capture());
         assertThat(userCaptor.getValue().getHealthInfoAgreed()).isFalse();
-        verify(userConsentHistoryService).recordSignupConsents(userCaptor.getValue());
+        verify(userConsentHistoryService).recordSignupConsents(userCaptor.getValue(), "1.0.0");
         assertThat(userCaptor.getValue().getLocationInfoAgreed()).isFalse();
         assertThat(userCaptor.getValue().getFamilyInfoProvisionAgreed()).isTrue();
         verify(socialAccountRepository).saveAndFlush(any(SocialAccount.class));
@@ -409,6 +409,7 @@ class SocialSignupServiceTest {
         ReflectionTestUtils.setField(request, "name", NAME);
         ReflectionTestUtils.setField(request, "birth", birth);
         ReflectionTestUtils.setField(request, "role", Role.CHILD);
+        ReflectionTestUtils.setField(request, "appVersion", "1.0.0");
         ReflectionTestUtils.setField(request, "serviceTermsAgreed", serviceTermsAgreed);
         ReflectionTestUtils.setField(request, "privacyPolicyAgreed", privacyPolicyAgreed);
         ReflectionTestUtils.setField(request, "ageOver14Agreed", ageOver14Agreed);

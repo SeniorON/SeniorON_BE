@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 import com.example.senioron.domain.user.dto.response.MedicationConsentResponse;
+import com.example.senioron.domain.user.dto.response.UserConsentResponse;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.service.ClientIpResolver;
 import com.example.senioron.domain.user.service.UserService;
@@ -69,7 +70,7 @@ class UserControllerTest {
 
         mockMvc.perform(patch("/api/users/me/medication-consent")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"medicationConsent\":false}"))
+                        .content("{\"medicationConsent\":false,\"appVersion\":\"1.0.0\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.medicationConsent").value(false));
 
@@ -91,10 +92,28 @@ class UserControllerTest {
     void rejectsMedicationConsentUpdateWhenFieldIsNull() throws Exception {
         mockMvc.perform(patch("/api/users/me/medication-consent")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"medicationConsent\":null}"))
+                        .content("{\"medicationConsent\":null,\"appVersion\":\"1.0.0\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON400"));
 
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    void updatesOnlyProvidedCurrentUsersConsents() throws Exception {
+        given(userService.updateConsents(eq(user), any()))
+                .willReturn(UserConsentResponse.builder()
+                        .serviceTermsAgreed(true)
+                        .marketingAgreed(false)
+                        .build());
+
+        mockMvc.perform(patch("/api/users/me/consents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"appVersion\":\"1.0.1\",\"marketingAgreed\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.serviceTermsAgreed").value(true))
+                .andExpect(jsonPath("$.data.marketingAgreed").value(false));
+
+        verify(userService).updateConsents(eq(user), any());
     }
 }

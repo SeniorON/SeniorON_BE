@@ -4,6 +4,7 @@ import com.example.senioron.domain.user.dto.request.SignupEmailVerificationCodeS
 import com.example.senioron.domain.user.dto.request.SignupEmailVerificationCodeVerifyRequest;
 import com.example.senioron.domain.user.dto.request.TokenRefreshRequest;
 import com.example.senioron.domain.user.dto.request.MedicationConsentUpdateRequest;
+import com.example.senioron.domain.user.dto.request.UserConsentUpdateRequest;
 import com.example.senioron.domain.user.dto.request.UserLoginRequest;
 import com.example.senioron.domain.user.dto.request.UserRoleUpdateRequest;
 import com.example.senioron.domain.user.dto.request.UserSignUpRequest;
@@ -25,6 +26,7 @@ import com.example.senioron.domain.device.service.DeviceService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
 import com.example.senioron.domain.policy.entity.PolicyType;
 import com.example.senioron.domain.policy.service.UserConsentHistoryService;
+import com.example.senioron.domain.permission.service.SeniorPermissionSettingService;
 import com.example.senioron.domain.socialaccount.repository.SocialAccountRepository;
 import com.example.senioron.domain.user.entity.ManagerType;
 import com.example.senioron.domain.user.entity.Role;
@@ -81,6 +83,7 @@ public class UserService {
     private final EmailVerificationRateLimitService emailVerificationRateLimitService;
     private final FamilyPhotoWithdrawalService familyPhotoWithdrawalService;
     private final UserConsentHistoryService userConsentHistoryService;
+    private final SeniorPermissionSettingService seniorPermissionSettingService;
 
     // 아이디 중복 확인 서비스
     public LoginIdCheckResponse checkLoginId(String loginId) {
@@ -136,7 +139,7 @@ public class UserService {
                 .build();
 
         User savedUser = userRepository.save(user);
-        userConsentHistoryService.recordSignupConsents(savedUser);
+        userConsentHistoryService.recordSignupConsents(savedUser, request.getAppVersion());
         inactivitySettingService.createDefaultSetting(savedUser);
         signupEmailVerificationCodeRepository.delete(verificationCode);
 
@@ -345,12 +348,41 @@ public class UserService {
         userConsentHistoryService.recordConsentChange(
                 user,
                 PolicyType.HEALTH_INFO,
-                request.getMedicationConsent()
+                request.getMedicationConsent(),
+                request.getAppVersion()
         );
 
         return MedicationConsentResponse.builder()
                 .medicationConsent(user.getHealthInfoAgreed())
                 .build();
+    }
+
+    public UserConsentResponse updateConsents(
+            User principal,
+            UserConsentUpdateRequest request
+    ) {
+        if (request == null || !request.hasConsentChange()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
+        }
+
+        User user = findAuthenticatedUserForUpdate(principal);
+
+        updateConsentIfPresent(user, PolicyType.SERVICE_TERMS, request.getServiceTermsAgreed(),
+                request.getAppVersion());
+        updateConsentIfPresent(user, PolicyType.PRIVACY_POLICY, request.getPrivacyPolicyAgreed(),
+                request.getAppVersion());
+        updateConsentIfPresent(user, PolicyType.AGE_OVER_14, request.getAgeOver14Agreed(),
+                request.getAppVersion());
+        updateConsentIfPresent(user, PolicyType.MARKETING, request.getMarketingAgreed(),
+                request.getAppVersion());
+        updateConsentIfPresent(user, PolicyType.HEALTH_INFO, request.getHealthInfoAgreed(),
+                request.getAppVersion());
+        updateConsentIfPresent(user, PolicyType.LOCATION_INFO, request.getLocationInfoAgreed(),
+                request.getAppVersion());
+        updateConsentIfPresent(user, PolicyType.FAMILY_INFO_PROVISION,
+                request.getFamilyInfoProvisionAgreed(), request.getAppVersion());
+
+        return UserConsentResponse.from(user);
     }
 
     private User findAuthenticatedUser(User principal) {
@@ -513,7 +545,8 @@ public class UserService {
                 userConsentHistoryService.recordConsentChange(
                         user,
                         PolicyType.LOCATION_INFO,
-                        request.getAgreeLocationInfo()
+                        request.getAgreeLocationInfo(),
+                        request.getAppVersion()
                 );
             }
             user.updateRole(requestedRole);
@@ -524,6 +557,33 @@ public class UserService {
                 .name(user.getName())
                 .role(user.getRole())
                 .build();
+    }
+
+    private void updateConsentIfPresent(
+            User user,
+            PolicyType policyType,
+            Boolean agreed,
+            String appVersion
+    ) {
+        if (agreed == null) {
+            return;
+        }
+
+        switch (policyType) {
+            case SERVICE_TERMS -> user.updateServiceTermsAgreement(agreed);
+            case PRIVACY_POLICY -> user.updatePrivacyPolicyAgreement(agreed);
+            case AGE_OVER_14 -> user.updateAgeOver14Agreement(agreed);
+            case MARKETING -> user.updateMarketingAgreement(agreed);
+            case HEALTH_INFO -> user.updateHealthInfoAgreement(agreed);
+            case LOCATION_INFO -> user.updateLocationInfoAgreement(agreed);
+            case FAMILY_INFO_PROVISION -> user.updateFamilyInfoProvisionAgreement(agreed);
+        }
+
+        userConsentHistoryService.recordConsentChange(user, policyType, agreed, appVersion);
+
+        if (policyType == PolicyType.LOCATION_INFO && Boolean.FALSE.equals(agreed)) {
+            seniorPermissionSettingService.disableLocationSharingForConsentWithdrawal(user);
+        }
     }
 
     private void validateNoOtherParentMembership(User user) {

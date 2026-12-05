@@ -22,6 +22,7 @@ import com.example.senioron.domain.family.repository.FamilyRepository;
 import com.example.senioron.domain.family.service.FamilyConnectionService;
 import com.example.senioron.domain.family.service.FamilyPhotoWithdrawalService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
+import com.example.senioron.domain.permission.service.SeniorPermissionSettingService;
 import com.example.senioron.domain.policy.entity.PolicyType;
 import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.senior.entity.Senior;
@@ -34,6 +35,7 @@ import com.example.senioron.domain.user.dto.request.SignupEmailVerificationCodeV
 import com.example.senioron.domain.user.dto.request.TokenRefreshRequest;
 import com.example.senioron.domain.user.dto.request.MedicationConsentUpdateRequest;
 import com.example.senioron.domain.user.dto.request.UserLoginRequest;
+import com.example.senioron.domain.user.dto.request.UserConsentUpdateRequest;
 import com.example.senioron.domain.user.dto.request.UserRoleUpdateRequest;
 import com.example.senioron.domain.user.dto.request.UserSignUpRequest;
 import com.example.senioron.domain.user.dto.request.UserWithdrawalRequest;
@@ -44,6 +46,7 @@ import com.example.senioron.domain.user.dto.response.TokenRefreshResponse;
 import com.example.senioron.domain.user.dto.response.UserLoginResponse;
 import com.example.senioron.domain.user.dto.response.UserRoleUpdateResponse;
 import com.example.senioron.domain.user.dto.response.UserSignUpResponse;
+import com.example.senioron.domain.user.dto.response.UserConsentResponse;
 import com.example.senioron.domain.user.entity.ManagerType;
 import com.example.senioron.domain.user.entity.RefreshToken;
 import com.example.senioron.domain.user.entity.Role;
@@ -100,6 +103,8 @@ class UserServiceTest {
             mock(FamilyPhotoWithdrawalService.class);
     private final UserConsentHistoryService userConsentHistoryService =
             mock(UserConsentHistoryService.class);
+    private final SeniorPermissionSettingService seniorPermissionSettingService =
+            mock(SeniorPermissionSettingService.class);
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final EmailVerificationRateLimitService emailVerificationRateLimitService =
@@ -136,7 +141,8 @@ class UserServiceTest {
                 eventPublisher,
                 emailVerificationRateLimitService,
                 familyPhotoWithdrawalService,
-                userConsentHistoryService
+                userConsentHistoryService,
+                seniorPermissionSettingService
         );
     }
 
@@ -168,7 +174,7 @@ class UserServiceTest {
         assertThat(savedUser.getLocationInfoAgreed()).isFalse();
         assertThat(savedUser.getFamilyInfoProvisionAgreed()).isTrue();
         assertThat(response.getRole()).isEqualTo(Role.CHILD);
-        verify(userConsentHistoryService).recordSignupConsents(savedUser);
+        verify(userConsentHistoryService).recordSignupConsents(savedUser, "1.0.0");
         verify(signupEmailVerificationCodeRepository).delete(savedCode);
     }
 
@@ -209,6 +215,58 @@ class UserServiceTest {
         MedicationConsentResponse response = userService.getMedicationConsent(principal);
 
         assertThat(response.isMedicationConsent()).isFalse();
+    }
+
+    @Test
+    void updatesOnlyProvidedConsentsAndRecordsOnlyThoseHistories() {
+        User principal = User.builder().usersId(1L).build();
+        User user = User.builder()
+                .usersId(1L)
+                .serviceTermsAgreed(true)
+                .marketingAgreed(false)
+                .healthInfoAgreed(true)
+                .build();
+        UserConsentUpdateRequest request = new UserConsentUpdateRequest();
+        ReflectionTestUtils.setField(request, "appVersion", "1.0.1");
+        ReflectionTestUtils.setField(request, "marketingAgreed", true);
+
+        given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(user));
+
+        UserConsentResponse response = userService.updateConsents(principal, request);
+
+        assertThat(response.getServiceTermsAgreed()).isTrue();
+        assertThat(response.getMarketingAgreed()).isTrue();
+        assertThat(response.getHealthInfoAgreed()).isTrue();
+        verify(userConsentHistoryService).recordConsentChange(
+                user,
+                PolicyType.MARKETING,
+                true,
+                "1.0.1"
+        );
+        verify(userConsentHistoryService, never()).recordConsentChange(
+                org.mockito.ArgumentMatchers.eq(user),
+                org.mockito.ArgumentMatchers.eq(PolicyType.HEALTH_INFO),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyString()
+        );
+    }
+
+    @Test
+    void disablesLocationSharingAndClearsLocationDataWhenLocationConsentIsWithdrawn() {
+        User principal = User.builder().usersId(1L).build();
+        User user = User.builder().usersId(1L).role(Role.PARENT).locationInfoAgreed(true).build();
+        UserConsentUpdateRequest request = new UserConsentUpdateRequest();
+        ReflectionTestUtils.setField(request, "appVersion", "1.0.1");
+        ReflectionTestUtils.setField(request, "locationInfoAgreed", false);
+        given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(user));
+
+        userService.updateConsents(principal, request);
+
+        assertThat(user.getLocationInfoAgreed()).isFalse();
+        verify(userConsentHistoryService).recordConsentChange(
+                user, PolicyType.LOCATION_INFO, false, "1.0.1"
+        );
+        verify(seniorPermissionSettingService).disableLocationSharingForConsentWithdrawal(user);
     }
 
     @Test
@@ -425,7 +483,8 @@ class UserServiceTest {
         verify(userConsentHistoryService).recordConsentChange(
                 child,
                 PolicyType.LOCATION_INFO,
-                true
+                true,
+                "1.0.0"
         );
     }
 
@@ -1409,6 +1468,7 @@ class UserServiceTest {
         ReflectionTestUtils.setField(request, "name", "test");
         ReflectionTestUtils.setField(request, "birth", LocalDate.of(1990, 1, 1));
         ReflectionTestUtils.setField(request, "role", role);
+        ReflectionTestUtils.setField(request, "appVersion", "1.0.0");
         ReflectionTestUtils.setField(request, "agreeServiceTerms", true);
         ReflectionTestUtils.setField(request, "agreePrivacyPolicy", true);
         ReflectionTestUtils.setField(request, "agreeAgeOver14", true);
@@ -1438,13 +1498,15 @@ class UserServiceTest {
         verify(userConsentHistoryService).recordConsentChange(
                 user,
                 PolicyType.HEALTH_INFO,
-                requestedValue
+                requestedValue,
+                "1.0.0"
         );
     }
 
     private MedicationConsentUpdateRequest createMedicationConsentUpdateRequest(Boolean medicationConsent) {
         MedicationConsentUpdateRequest request = new MedicationConsentUpdateRequest();
         ReflectionTestUtils.setField(request, "medicationConsent", medicationConsent);
+        ReflectionTestUtils.setField(request, "appVersion", "1.0.0");
         return request;
     }
 
@@ -1452,6 +1514,7 @@ class UserServiceTest {
         UserRoleUpdateRequest request = new UserRoleUpdateRequest();
         ReflectionTestUtils.setField(request, "role", role);
         ReflectionTestUtils.setField(request, "agreeLocationInfo", agreeLocationInfo);
+        ReflectionTestUtils.setField(request, "appVersion", "1.0.0");
         return request;
     }
 
