@@ -111,4 +111,11 @@ public class Senior {
         this.latitude = latitude;
         this.longitude = longitude;
     }
+
+    public void clearLocationInformation() {
+        this.address = null;
+        this.detailAddress = null;
+        this.latitude = null;
+        this.longitude = null;
+    }
 }

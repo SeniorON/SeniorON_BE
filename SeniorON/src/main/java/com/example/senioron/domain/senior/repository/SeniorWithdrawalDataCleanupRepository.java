@@ -23,21 +23,8 @@ public class SeniorWithdrawalDataCleanupRepository {
         deleteNotifications(parentUser, senior);
         deleteEvents(parentUser, senior);
 
-        execute("""
-                DELETE FROM MedicationLog log
-                WHERE log.user = :parentUser
-                   OR log.medication IN (
-                        SELECT medication
-                        FROM Medication medication
-                        WHERE medication.user = :parentUser
-                   )
-                """, parentUser);
-        execute("DELETE FROM Medication medication WHERE medication.user = :parentUser", parentUser);
-
-        execute("DELETE FROM Hospital hospital WHERE hospital.user = :parentUser", parentUser);
+        deleteHealthInfoData(parentUser);
         execute("DELETE FROM Home home WHERE home.user = :parentUser", parentUser);
-        execute("DELETE FROM Health health WHERE health.user = :parentUser", parentUser);
-        execute("DELETE FROM Receipt receipt WHERE receipt.user = :parentUser", parentUser);
 
         execute("DELETE FROM HomeSetting setting WHERE setting.user = :parentUser", parentUser);
         execute("DELETE FROM InactivitySetting setting WHERE setting.user = :parentUser", parentUser);
@@ -59,6 +46,27 @@ public class SeniorWithdrawalDataCleanupRepository {
                     """, senior);
             executeSenior("DELETE FROM FamilyPhotoSenior mapping WHERE mapping.senior = :senior", senior);
         }
+    }
+
+    /**
+     * 건강정보 동의 철회와 시니어 계정 탈퇴에서 공통으로 사용하는 건강정보 삭제 순서다.
+     * MedicationLog가 Medication을 참조하므로 반드시 로그를 먼저 삭제한다.
+     */
+    public void deleteHealthInfoData(User parentUser) {
+        entityManager.flush();
+        execute("""
+                DELETE FROM MedicationLog log
+                WHERE log.user = :parentUser
+                   OR log.medication IN (
+                        SELECT medication
+                        FROM Medication medication
+                        WHERE medication.user = :parentUser
+                   )
+                """, parentUser);
+        execute("DELETE FROM Medication medication WHERE medication.user = :parentUser", parentUser);
+        execute("DELETE FROM Hospital hospital WHERE hospital.user = :parentUser", parentUser);
+        execute("DELETE FROM Health health WHERE health.user = :parentUser", parentUser);
+        execute("DELETE FROM Receipt receipt WHERE receipt.user = :parentUser", parentUser);
     }
 
     private void deleteNotifications(User parentUser, Senior senior) {

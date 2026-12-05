@@ -97,6 +97,26 @@ public class User extends BaseEntity {
         this.healthInfoAgreed = healthInfoAgreed;
     }
 
+    public void updateServiceTermsAgreement(Boolean serviceTermsAgreed) {
+        this.serviceTermsAgreed = serviceTermsAgreed;
+    }
+
+    public void updatePrivacyPolicyAgreement(Boolean privacyPolicyAgreed) {
+        this.privacyPolicyAgreed = privacyPolicyAgreed;
+    }
+
+    public void updateAgeOver14Agreement(Boolean ageOver14Agreed) {
+        this.ageOver14Agreed = ageOver14Agreed;
+    }
+
+    public void updateMarketingAgreement(Boolean marketingAgreed) {
+        this.marketingAgreed = marketingAgreed;
+    }
+
+    public void updateFamilyInfoProvisionAgreement(Boolean familyInfoProvisionAgreed) {
+        this.familyInfoProvisionAgreed = familyInfoProvisionAgreed;
+    }
+
     public void updateFamily(Family family) {
         this.family = family;
     }

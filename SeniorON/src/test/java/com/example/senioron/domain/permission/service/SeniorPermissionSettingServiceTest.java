@@ -11,6 +11,7 @@ import com.example.senioron.domain.family.entity.Family;
 import com.example.senioron.domain.family.repository.FamilyMemberRepository;
 import com.example.senioron.domain.device.repository.DeviceRepository;
 import com.example.senioron.domain.event.repository.EventRepository;
+import com.example.senioron.domain.event.entity.EventType;
 import com.example.senioron.domain.permission.dto.request.SeniorPermissionSettingUpdateRequest;
 import com.example.senioron.domain.permission.dto.response.SeniorPermissionSettingResponse;
 import com.example.senioron.domain.permission.entity.SeniorPermissionSetting;
@@ -23,6 +24,7 @@ import com.example.senioron.domain.user.repository.UserRepository;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
 import com.example.senioron.global.apiPayload.exception.BusinessException;
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SeniorPermissionSettingServiceTest {
@@ -95,7 +97,14 @@ class SeniorPermissionSettingServiceTest {
     @Test
     void parentCanUpdateOwnSeniorPermissionSetting() {
         User parent = User.builder().usersId(USER_ID).role(Role.PARENT).build();
-        Senior senior = Senior.builder().seniorId(SENIOR_ID).parentUser(parent).build();
+        Senior senior = Senior.builder()
+                .seniorId(SENIOR_ID)
+                .parentUser(parent)
+                .address("서울특별시 종로구")
+                .detailAddress("1층")
+                .latitude(37.5665)
+                .longitude(126.9780)
+                .build();
         SeniorPermissionSetting setting = SeniorPermissionSetting.builder()
                 .seniorId(SENIOR_ID)
                 .senior(senior)
@@ -117,6 +126,34 @@ class SeniorPermissionSettingServiceTest {
         assertThat(response.locationEnabled()).isFalse();
         assertThat(response.inactivityDetectionEnabled()).isFalse();
         verify(seniorRepository).findByParentUser(parent);
+    }
+
+    @Test
+    void consentWithdrawalDisablesLocationSharingAndClearsLocationData() {
+        User parent = User.builder().usersId(USER_ID).role(Role.PARENT).build();
+        Senior senior = Senior.builder().seniorId(SENIOR_ID).parentUser(parent).build();
+        SeniorPermissionSetting setting = SeniorPermissionSetting.builder()
+                .seniorId(SENIOR_ID)
+                .senior(senior)
+                .locationEnabled(true)
+                .inactivityDetectionEnabled(true)
+                .build();
+        given(seniorRepository.findByParentUser(parent)).willReturn(Optional.of(senior));
+        given(settingRepository.findById(SENIOR_ID)).willReturn(Optional.of(setting));
+
+        service.disableLocationSharingForConsentWithdrawal(parent);
+
+        assertThat(setting.getLocationEnabled()).isFalse();
+        assertThat(senior.getAddress()).isNull();
+        assertThat(senior.getDetailAddress()).isNull();
+        assertThat(senior.getLatitude()).isNull();
+        assertThat(senior.getLongitude()).isNull();
+        verify(seniorRepository).saveAndFlush(senior);
+        verify(deviceRepository).clearLocationByUser(parent);
+        verify(eventRepository).clearLocationBySeniorAndEventTypes(
+                senior,
+                List.of(EventType.OUTING_RETURN, EventType.SOS, EventType.INACTIVITY)
+        );
     }
 
     @Test
