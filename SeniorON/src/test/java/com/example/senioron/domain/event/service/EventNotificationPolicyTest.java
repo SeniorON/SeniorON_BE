@@ -12,6 +12,7 @@ import com.example.senioron.domain.family.entity.Family;
 import com.example.senioron.domain.family.repository.FamilyMemberRepository;
 import com.example.senioron.domain.notification.repository.*;
 import com.example.senioron.domain.notification.service.NotificationService;
+import com.example.senioron.domain.permission.support.SeniorLocationSharingValidator;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
 import com.example.senioron.domain.user.entity.*;
@@ -42,13 +43,16 @@ class EventNotificationPolicyTest {
     private final GeocodingClient geocoding = mock(GeocodingClient.class);
     private final ApplicationContext context = mock(ApplicationContext.class);
     private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+    private final SeniorLocationSharingValidator locationSharingValidator =
+            mock(SeniorLocationSharingValidator.class);
     private final NotificationService notificationService = new NotificationService(
             notifications, mock(NotificationSettingRepository.class), mock(UserRepository.class),
             seniors, members, mock(DeviceRepository.class), mock(FcmSender.class), metrics,
             mock(com.example.senioron.domain.notification.service.NotificationHomeWebSocketService.class));
     private final EventService service = new EventService(events, notificationService,
             geocoding, safeBrowsing, context, mock(UserRepository.class), seniors, members,
-            metrics);
+            metrics,
+            locationSharingValidator);
     private final User parent = User.builder().usersId(10L).role(Role.PARENT).build();
 
     @BeforeEach
@@ -60,6 +64,27 @@ class EventNotificationPolicyTest {
             return event;
         });
         TransactionSynchronizationManager.initSynchronization();
+    }
+
+    @Test
+    void locationSharingOffBlocksSosInactivityAndOutingBeforeSavingOrNotifying() {
+        Family family = Family.builder().familyId(1L).build();
+        Senior senior = Senior.builder().seniorId(100L).family(family).parentUser(parent).build();
+        given(seniors.findByParentUser(parent)).willReturn(Optional.of(senior));
+        given(members.existsByUserAndFamily(parent, family)).willReturn(true);
+        doThrow(new BusinessException(ErrorCode.SENIOR_LOCATION_SHARING_DISABLED))
+                .when(locationSharingValidator).validate(senior);
+
+        assertError(() -> service.createSosEvent(parent, new SosEventRequest()),
+                ErrorCode.SENIOR_LOCATION_SHARING_DISABLED);
+        assertError(() -> service.createInactivityEvent(parent, new InactivityRequest()),
+                ErrorCode.SENIOR_LOCATION_SHARING_DISABLED);
+        assertError(() -> service.createOutingReturnEvent(parent,
+                        new OutingReturnRequest(OutingPhase.OUTING, BigDecimal.ONE, BigDecimal.ONE, 80)),
+                ErrorCode.SENIOR_LOCATION_SHARING_DISABLED);
+
+        verify(locationSharingValidator, times(3)).validate(senior);
+        verifyNoInteractions(events, geocoding, notifications);
     }
 
     @AfterEach

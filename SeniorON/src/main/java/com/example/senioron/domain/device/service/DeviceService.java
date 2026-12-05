@@ -12,6 +12,7 @@ import com.example.senioron.domain.device.dto.response.DeviceLocationResponse;
 import com.example.senioron.domain.device.dto.response.HomeLocationResponse;
 import com.example.senioron.domain.device.dto.response.DeviceReconnectionStatusResponse;
 import com.example.senioron.domain.senior.entity.Senior;
+import com.example.senioron.domain.permission.support.SeniorLocationSharingValidator;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
 import com.example.senioron.global.apiPayload.exception.BusinessException;
@@ -44,6 +45,8 @@ public class DeviceService {
     private final FamilyMemberRepository familyMemberRepository;
 
     private final PasswordEncoder passwordEncoder;
+
+    private final SeniorLocationSharingValidator seniorLocationSharingValidator;
 
     @Transactional
     public DeviceCredentialIssueResult registerDevice(User user, String deviceIdentifier) {
@@ -424,6 +427,10 @@ public class DeviceService {
             );
         }
 
+        Senior senior = seniorRepository.findByParentUser(currentUser)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SENIOR_NOT_FOUND));
+        seniorLocationSharingValidator.validate(senior);
+
         Device device = deviceRepository
                 .findByDeviceIdentifierAndUser(
                         request.deviceIdentifier(),
@@ -480,6 +487,8 @@ public class DeviceService {
                                 ErrorCode.SENIOR_DEVICE_ACCESS_DENIED
                         )
                 );
+
+        seniorLocationSharingValidator.validate(senior);
 
         User seniorUser =
                 senior.getParentUser();

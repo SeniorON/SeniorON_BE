@@ -69,7 +69,10 @@ public class SosAddressLookupService {
 
         try {
             // 이 UPDATE만 별도 트랜잭션으로 실행한다. 삭제된 이벤트는 다시 만들지 않는다.
-            if (eventRepository.updateAddressByEventId(request.eventId(), address) > 0) {
+            if (eventRepository.updateAddressByEventIdWhenLocationSharingEnabled(
+                    request.eventId(),
+                    address
+            ) > 0) {
                 notificationHomeWebSocketService.notifyAddressUpdated(request.eventId());
             }
         } catch (Exception e) {

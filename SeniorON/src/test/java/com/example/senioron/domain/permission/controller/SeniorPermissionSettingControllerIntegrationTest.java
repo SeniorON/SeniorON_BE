@@ -10,6 +10,12 @@ import com.example.senioron.domain.family.entity.Family;
 import com.example.senioron.domain.family.entity.FamilyMember;
 import com.example.senioron.domain.family.repository.FamilyMemberRepository;
 import com.example.senioron.domain.family.repository.FamilyRepository;
+import com.example.senioron.domain.device.entity.Device;
+import com.example.senioron.domain.device.entity.DeviceStatus;
+import com.example.senioron.domain.device.repository.DeviceRepository;
+import com.example.senioron.domain.event.entity.Event;
+import com.example.senioron.domain.event.entity.EventType;
+import com.example.senioron.domain.event.repository.EventRepository;
 import com.example.senioron.domain.permission.entity.SeniorPermissionSetting;
 import com.example.senioron.domain.permission.repository.SeniorPermissionSettingRepository;
 import com.example.senioron.domain.senior.entity.Senior;
@@ -23,6 +29,8 @@ import com.example.senioron.global.jwt.JwtUtil;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.Filter;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +57,8 @@ class SeniorPermissionSettingControllerIntegrationTest {
     @Autowired private FamilyMemberRepository members;
     @Autowired private SeniorRepository seniors;
     @Autowired private SeniorPermissionSettingRepository settings;
+    @Autowired private DeviceRepository devices;
+    @Autowired private EventRepository events;
     @Autowired private EntityManager entityManager;
 
     private MockMvc mvc;
@@ -141,6 +151,98 @@ class SeniorPermissionSettingControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.seniorId").value(senior.getSeniorId().intValue()))
                 .andExpect(jsonPath("$.data.locationEnabled").value(false))
                 .andExpect(jsonPath("$.data.inactivityDetectionEnabled").value(true));
+    }
+
+    @Test
+    void turningLocationOffClearsOnlyLocationFieldsAndBlocksLocationApis() throws Exception {
+        Device device = devices.save(Device.builder()
+                .user(parent)
+                .deviceIdentifier("location-device-" + System.nanoTime())
+                .connectionStatus(DeviceStatus.ONLINE)
+                .latitude(37.5665)
+                .longitude(126.9780)
+                .lastLocationUpdatedAt(LocalDateTime.now())
+                .build());
+        Event sos = event(EventType.SOS);
+        Event inactivity = event(EventType.INACTIVITY);
+        Event outing = event(EventType.OUTING_RETURN);
+        Event riskLink = event(EventType.RISK_LINK);
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(patch(myPath())
+                        .header("Authorization", auth(parent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locationEnabled\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.locationEnabled").value(false));
+
+        entityManager.flush();
+        entityManager.clear();
+        Device clearedDevice = devices.findById(device.getDeviceId()).orElseThrow();
+        assertThat(clearedDevice.getLatitude()).isNull();
+        assertThat(clearedDevice.getLongitude()).isNull();
+        assertThat(clearedDevice.getLastLocationUpdatedAt()).isNull();
+        assertLocationCleared(sos.getEventId());
+        assertLocationCleared(inactivity.getEventId());
+        assertLocationCleared(outing.getEventId());
+
+        Event unchangedRiskLink = events.findById(riskLink.getEventId()).orElseThrow();
+        assertThat(unchangedRiskLink.getLatitude()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(unchangedRiskLink.getLongitude()).isEqualByComparingTo(BigDecimal.TEN);
+        assertThat(unchangedRiskLink.getAddress()).isEqualTo("서울");
+
+        mvc.perform(patch("/api/devices/location")
+                        .header("Authorization", auth(parent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deviceIdentifier\":\"" + device.getDeviceIdentifier()
+                                + "\",\"latitude\":37.5,\"longitude\":127.0}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.SENIOR_LOCATION_SHARING_DISABLED.getCode()));
+
+        mvc.perform(get("/api/devices/location")
+                        .header("Authorization", auth(child))
+                        .param("seniorId", senior.getSeniorId().toString()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.SENIOR_LOCATION_SHARING_DISABLED.getCode()));
+    }
+
+    @Test
+    void turningLocationOnAllowsOnlyNewLocationToBeStored() throws Exception {
+        Device device = devices.save(Device.builder()
+                .user(parent)
+                .deviceIdentifier("location-reenable-device-" + System.nanoTime())
+                .connectionStatus(DeviceStatus.ONLINE)
+                .latitude(37.5665)
+                .longitude(126.9780)
+                .lastLocationUpdatedAt(LocalDateTime.now())
+                .build());
+        mvc.perform(patch(myPath())
+                        .header("Authorization", auth(parent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locationEnabled\":false}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(patch(myPath())
+                        .header("Authorization", auth(parent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locationEnabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.locationEnabled").value(true));
+
+        mvc.perform(patch("/api/devices/location")
+                        .header("Authorization", auth(parent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deviceIdentifier\":\"" + device.getDeviceIdentifier()
+                                + "\",\"latitude\":35.1796,\"longitude\":129.0756}"))
+                .andExpect(status().isNoContent());
+
+        entityManager.flush();
+        entityManager.clear();
+        Device updated = devices.findById(device.getDeviceId()).orElseThrow();
+        assertThat(updated.getLatitude()).isEqualTo(35.1796);
+        assertThat(updated.getLongitude()).isEqualTo(129.0756);
+        assertThat(updated.getLastLocationUpdatedAt()).isNotNull();
     }
 
     @Test
@@ -327,5 +429,24 @@ class SeniorPermissionSettingControllerIntegrationTest {
                 .build());
         entityManager.flush();
         entityManager.clear();
+    }
+
+    private Event event(EventType eventType) {
+        return events.save(Event.builder()
+                .user(parent)
+                .triggeredUser(parent)
+                .senior(senior)
+                .eventType(eventType)
+                .latitude(BigDecimal.ONE)
+                .longitude(BigDecimal.TEN)
+                .address("서울")
+                .build());
+    }
+
+    private void assertLocationCleared(Long eventId) {
+        Event event = events.findById(eventId).orElseThrow();
+        assertThat(event.getLatitude()).isNull();
+        assertThat(event.getLongitude()).isNull();
+        assertThat(event.getAddress()).isNull();
     }
 }
