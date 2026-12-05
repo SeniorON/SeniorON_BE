@@ -154,7 +154,7 @@ class SeniorPermissionSettingControllerIntegrationTest {
     }
 
     @Test
-    void turningLocationOffClearsOnlyLocationFieldsAndBlocksLocationApis() throws Exception {
+    void turningLocationOffPreservesExistingLocationDataAndBlocksLocationApis() throws Exception {
         Device device = devices.save(Device.builder()
                 .user(parent)
                 .deviceIdentifier("location-device-" + System.nanoTime())
@@ -179,13 +179,13 @@ class SeniorPermissionSettingControllerIntegrationTest {
 
         entityManager.flush();
         entityManager.clear();
-        Device clearedDevice = devices.findById(device.getDeviceId()).orElseThrow();
-        assertThat(clearedDevice.getLatitude()).isNull();
-        assertThat(clearedDevice.getLongitude()).isNull();
-        assertThat(clearedDevice.getLastLocationUpdatedAt()).isNull();
-        assertLocationCleared(sos.getEventId());
-        assertLocationCleared(inactivity.getEventId());
-        assertLocationCleared(outing.getEventId());
+        Device retainedDevice = devices.findById(device.getDeviceId()).orElseThrow();
+        assertThat(retainedDevice.getLatitude()).isEqualTo(37.5665);
+        assertThat(retainedDevice.getLongitude()).isEqualTo(126.9780);
+        assertThat(retainedDevice.getLastLocationUpdatedAt()).isNotNull();
+        assertLocationRetained(sos.getEventId());
+        assertLocationRetained(inactivity.getEventId());
+        assertLocationRetained(outing.getEventId());
 
         Event unchangedRiskLink = events.findById(riskLink.getEventId()).orElseThrow();
         assertThat(unchangedRiskLink.getLatitude()).isEqualByComparingTo(BigDecimal.ONE);
@@ -205,6 +205,20 @@ class SeniorPermissionSettingControllerIntegrationTest {
                         .param("seniorId", senior.getSeniorId().toString()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(ErrorCode.SENIOR_LOCATION_SHARING_DISABLED.getCode()));
+    }
+
+    @Test
+    void withdrawnLocationInfoConsentReturnsConsentErrorInsteadOfLocationSharingError() throws Exception {
+        User consentWithdrawnParent = users.findById(parent.getUsersId()).orElseThrow();
+        consentWithdrawnParent.updateLocationInfoAgreement(false);
+        users.saveAndFlush(consentWithdrawnParent);
+        entityManager.clear();
+
+        mvc.perform(get("/api/devices/location")
+                        .header("Authorization", auth(child))
+                        .param("seniorId", senior.getSeniorId().toString()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED.getCode()));
     }
 
     @Test
@@ -443,10 +457,10 @@ class SeniorPermissionSettingControllerIntegrationTest {
                 .build());
     }
 
-    private void assertLocationCleared(Long eventId) {
+    private void assertLocationRetained(Long eventId) {
         Event event = events.findById(eventId).orElseThrow();
-        assertThat(event.getLatitude()).isNull();
-        assertThat(event.getLongitude()).isNull();
-        assertThat(event.getAddress()).isNull();
+        assertThat(event.getLatitude()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(event.getLongitude()).isEqualByComparingTo(BigDecimal.TEN);
+        assertThat(event.getAddress()).isEqualTo("서울");
     }
 }

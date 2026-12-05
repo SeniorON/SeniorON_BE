@@ -4,6 +4,7 @@ import com.example.senioron.domain.user.dto.request.SignupEmailVerificationCodeS
 import com.example.senioron.domain.user.dto.request.SignupEmailVerificationCodeVerifyRequest;
 import com.example.senioron.domain.user.dto.request.TokenRefreshRequest;
 import com.example.senioron.domain.user.dto.request.MedicationConsentUpdateRequest;
+import com.example.senioron.domain.user.dto.request.UserConsentUpdateRequest;
 import com.example.senioron.domain.user.dto.request.UserLoginRequest;
 import com.example.senioron.domain.user.dto.request.UserLogoutRequest;
 import com.example.senioron.domain.user.dto.request.UserRoleUpdateRequest;
@@ -119,6 +120,15 @@ public class UserController {
             @Valid @RequestBody MedicationConsentUpdateRequest request
     ) {
         return Response.ok(userService.updateMedicationConsent(user, request));
+    }
+
+    @Operation(summary = "통합 약관 동의 수정", description = "입력한 동의 항목만 현재 상태와 이력을 갱신합니다. null 항목은 유지됩니다.")
+    @PatchMapping("/me/consents")
+    public Response<UserConsentResponse> updateConsents(
+            @AuthenticationPrincipal User user,
+            @Valid @RequestBody UserConsentUpdateRequest request
+    ) {
+        return Response.ok(userService.updateConsents(user, request));
     }
 
     @Operation(summary = "역할 선택/변경", description = "현재 로그인한 사용자의 역할을 선택하거나 변경합니다.")

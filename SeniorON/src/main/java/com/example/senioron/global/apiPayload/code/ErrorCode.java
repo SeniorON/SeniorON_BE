@@ -60,6 +60,10 @@ public enum ErrorCode implements BaseCode {
     INVALID_BIRTH_DATE(HttpStatus.BAD_REQUEST, "USER400_16", "생년월일이 올바르지 않습니다."),
     INVALID_SOCIAL_TOKEN(HttpStatus.BAD_REQUEST, "USER400_17", "유효하지 않거나 만료된 소셜 토큰입니다."),
     ROLE_CHANGE_AFTER_ONBOARDING_FORBIDDEN(HttpStatus.FORBIDDEN, "USER403_2", "온보딩 이후에는 역할을 변경할 수 없습니다."),
+    ACTIVE_POLICY_VERSION_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR, "POLICY500", "시행 중인 약관 버전을 찾을 수 없습니다."),
+    INVALID_APP_VERSION(HttpStatus.BAD_REQUEST, "POLICY400", "앱 버전 형식이 올바르지 않습니다."),
+    DUPLICATE_POLICY_VERSION(HttpStatus.CONFLICT, "POLICY409", "같은 약관 종류와 앱 버전이 이미 등록되어 있습니다."),
+    POLICY_VERSION_NOT_REGISTERED(HttpStatus.CONFLICT, "POLICY409_1", "요청한 앱 버전에 적용할 수 있는 약관 버전이 없습니다."),
 
     // Admin Error
     ADMIN_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN404", "관리자를 찾을 수 없습니다."),
@@ -132,6 +136,7 @@ public enum ErrorCode implements BaseCode {
     SENIOR_PERMISSION_SETTING_PARENT_ONLY(HttpStatus.FORBIDDEN, "SENIOR_PERMISSION403", "부모 계정만 시니어 권한 설정을 변경할 수 있습니다."),
     SENIOR_PERMISSION_SETTING_UPDATE_EMPTY(HttpStatus.BAD_REQUEST, "SENIOR_PERMISSION400", "변경할 권한 설정을 하나 이상 입력해 주세요."),
     SENIOR_LOCATION_SHARING_DISABLED(HttpStatus.FORBIDDEN, "SENIOR_PERMISSION403_1", "시니어가 위치 공유를 허용하지 않았습니다."),
+    LOCATION_INFO_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "LOCATION403", "시니어의 위치정보 제공 동의가 필요합니다."),
 
     // Family Error
     FAMILY_NOT_FOUND(HttpStatus.NOT_FOUND, "FAMILY404", "가족 정보를 찾을 수 없습니다."),

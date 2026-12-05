@@ -106,7 +106,10 @@ class UserSettingsServiceTest {
                 org.mockito.Mockito.mock(com.example.senioron.domain.device.service.DeviceService.class),
                 org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
                 org.mockito.Mockito.mock(EmailVerificationRateLimitService.class),
-                org.mockito.Mockito.mock(com.example.senioron.domain.family.service.FamilyPhotoWithdrawalService.class)
+                org.mockito.Mockito.mock(com.example.senioron.domain.family.service.FamilyPhotoWithdrawalService.class),
+                org.mockito.Mockito.mock(com.example.senioron.domain.policy.service.UserConsentHistoryService.class),
+                org.mockito.Mockito.mock(com.example.senioron.domain.permission.service.SeniorPermissionSettingService.class),
+                org.mockito.Mockito.mock(com.example.senioron.domain.health.service.HealthInfoDataCleanupService.class)
         );
 
         UserLoginResponse beforeChange = userService.login(createLoginRequest(CURRENT_PASSWORD));

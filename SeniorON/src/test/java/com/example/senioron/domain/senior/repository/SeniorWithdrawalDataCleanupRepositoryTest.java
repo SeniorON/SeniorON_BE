@@ -165,9 +165,48 @@ class SeniorWithdrawalDataCleanupRepositoryTest {
         assertThat(count("Family")).isEqualTo(2);
     }
 
+    @Test
+    void deletesOnlyTheLinkedSeniorsHealthDataAndKeepsOtherDomainData() {
+        User target = persist(user("consent-target", Role.PARENT));
+        User other = persist(user("consent-other", Role.PARENT));
+        Medication targetMedication = persist(medication(target, "target-medication"));
+        Medication otherMedication = persist(medication(other, "other-medication"));
+        persist(medicationLog(target, targetMedication));
+        persist(medicationLog(other, otherMedication));
+        persist(hospital(target, null, "target-hospital"));
+        persist(hospital(other, null, "other-hospital"));
+        persist(Health.builder().user(target).recordDate(LocalDate.now()).build());
+        persist(Health.builder().user(other).recordDate(LocalDate.now()).build());
+        persist(Receipt.builder().user(target).hospitalName("target-receipt").build());
+        persist(Receipt.builder().user(other).hospitalName("other-receipt").build());
+        persist(Home.builder().user(target).buttonOrder(1).buttonName("keep-home")
+                .actionType(ActionType.DEFAULT).build());
+
+        entityManager.flush();
+        cleanupRepository.deleteHealthInfoData(target);
+        entityManager.clear();
+
+        assertTargetDeletedAndOtherKept("Medication", "user", "consent-target", "consent-other");
+        assertTargetDeletedAndOtherKept("MedicationLog", "user", "consent-target", "consent-other");
+        assertTargetDeletedAndOtherKept("Hospital", "user", "consent-target", "consent-other");
+        assertTargetDeletedAndOtherKept("Health", "user", "consent-target", "consent-other");
+        assertTargetDeletedAndOtherKept("Receipt", "user", "consent-target", "consent-other");
+        assertThat(countByUser("Home", "user", "consent-target")).isEqualTo(1);
+    }
+
     private void assertTargetDeletedAndOtherKept(String entityName, String userField) {
         assertThat(countByUser(entityName, userField, "target")).isZero();
         assertThat(countByUser(entityName, userField, "other")).isEqualTo(1);
+    }
+
+    private void assertTargetDeletedAndOtherKept(
+            String entityName,
+            String userField,
+            String targetLoginId,
+            String otherLoginId
+    ) {
+        assertThat(countByUser(entityName, userField, targetLoginId)).isZero();
+        assertThat(countByUser(entityName, userField, otherLoginId)).isEqualTo(1);
     }
 
     private long count(String entityName) {

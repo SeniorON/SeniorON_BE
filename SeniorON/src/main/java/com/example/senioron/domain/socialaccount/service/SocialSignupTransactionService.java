@@ -3,6 +3,7 @@ package com.example.senioron.domain.socialaccount.service;
 import com.example.senioron.domain.device.service.DeviceService;
 import com.example.senioron.domain.device.service.DeviceCredentialIssueResult;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
+import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.socialaccount.dto.request.SocialSignupRequest;
 import com.example.senioron.domain.socialaccount.dto.response.SocialSignupResponse;
 import com.example.senioron.domain.socialaccount.entity.LoginProvider;
@@ -36,6 +37,7 @@ public class SocialSignupTransactionService {
     private final JwtUtil jwtUtil;
     private final InactivitySettingService inactivitySettingService;
     private final DeviceService deviceService;
+    private final UserConsentHistoryService userConsentHistoryService;
 
     @Transactional
     public SocialSignupResponse signup(SocialSignupRequest request, String providerId, String email) {
@@ -61,6 +63,7 @@ public class SocialSignupTransactionService {
         validateSignupInput(request);
 
         User user = createUser(request, email);
+        userConsentHistoryService.recordSignupConsents(user, request.getAppVersion());
         SocialAccount socialAccount = createSocialAccount(request.getProvider(), providerId, user);
         log.info("[SOCIAL_SIGNUP] default setting creation start");
         try {

@@ -69,16 +69,34 @@ public class SeniorPermissionSettingService {
 
         setting.update(request.getLocationEnabled(), request.getInactivityDetectionEnabled());
 
-        if (Boolean.FALSE.equals(request.getLocationEnabled())) {
-            // 뒤따르는 벌크 삭제 쿼리가 영속성 컨텍스트를 비우더라도 OFF 설정이 먼저 반영되도록 한다.
-            seniorPermissionSettingRepository.saveAndFlush(setting);
-            clearLocationInformation(senior);
-        }
-
         return SeniorPermissionSettingResponse.from(setting);
     }
 
+    /**
+     * 위치정보 약관 철회 시, 본인 시니어의 위치 공유를 중단하고 기존 위치 정보를 제거한다.
+     * 시니어 프로필이 아직 없는 계정은 제거할 위치 정보도 없으므로 처리하지 않는다.
+     */
+    @Transactional
+    public void disableLocationSharingForConsentWithdrawal(User user) {
+        if (user == null || user.getRole() != Role.PARENT) {
+            return;
+        }
+
+        seniorRepository.findByParentUser(user).ifPresent(senior -> {
+            SeniorPermissionSetting setting = seniorPermissionSettingRepository
+                    .findById(senior.getSeniorId())
+                    .orElseGet(() -> createDefaultSetting(senior));
+
+            setting.update(false, null);
+            seniorPermissionSettingRepository.saveAndFlush(setting);
+            clearLocationInformation(senior);
+        });
+    }
+
     private void clearLocationInformation(Senior senior) {
+        senior.clearLocationInformation();
+        seniorRepository.saveAndFlush(senior);
+
         User parentUser = senior.getParentUser();
         if (parentUser != null) {
             deviceRepository.clearLocationByUser(parentUser);

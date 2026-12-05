@@ -80,7 +80,7 @@ class SecurityCorsIntegrationTest {
         mvc.perform(patch("/api/users/me/medication-consent")
                         .header(HttpHeaders.ORIGIN, NEXT_ORIGIN)
                         .contentType("application/json")
-                        .content("{\"medicationConsent\":false}"))
+                        .content("{\"medicationConsent\":false,\"appVersion\":\"1.0.0\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("COMMON401"))
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, NEXT_ORIGIN));

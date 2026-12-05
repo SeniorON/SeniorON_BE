@@ -2,10 +2,12 @@ package com.example.senioron.domain.user.dto.request;
 
 
 import com.example.senioron.domain.user.entity.Role;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -37,6 +39,11 @@ public class UserSignUpRequest {
     @NotNull(message = "회원 역할을 선택해 주세요.")
     private Role role;
 
+    @NotBlank(message = "앱 버전을 입력해 주세요.")
+    @Pattern(regexp = "\\d+(?:\\.\\d+)*", message = "앱 버전은 숫자와 점으로만 입력해 주세요.")
+    @Schema(example = "1.0.1")
+    private String appVersion;
+
     @NotNull(message = "서비스 이용약관 동의 여부를 입력해 주세요.")
     @AssertTrue(message = "서비스 이용약관에 동의해 주세요.")
     private Boolean agreeServiceTerms;
@@ -52,7 +59,7 @@ public class UserSignUpRequest {
     private Boolean agreeMarketing;
 
     /**
-     * 회원가입에서는 선택 동의이며, 복약·병원 정보 최초 등록 시 별도 동의를 대체하지 않습니다.
+     * 회원가입에서는 선택 동의입니다.
      */
     private Boolean agreeHealthInfo;
 
