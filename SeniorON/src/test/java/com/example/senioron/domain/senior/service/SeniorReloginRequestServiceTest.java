@@ -544,7 +544,10 @@ class SeniorReloginRequestServiceTest {
                     deviceRepository,
                     seniorRepository,
                     familyMemberRepository,
-                    passwordEncoder
+                    passwordEncoder,
+                    org.mockito.Mockito.mock(
+                            com.example.senioron.domain.permission.support.SeniorLocationSharingValidator.class
+                    )
             );
         }
         return deviceService;

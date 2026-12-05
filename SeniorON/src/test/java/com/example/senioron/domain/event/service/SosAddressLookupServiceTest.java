@@ -35,12 +35,12 @@ class SosAddressLookupServiceTest {
     @Test
     void addressUpdateFailureIsContainedInBackgroundTask() {
         given(geocodingClient.reverseGeocode(request.latitude(), request.longitude())).willReturn("서울특별시 중구");
-        given(eventRepository.updateAddressByEventId(1L, "서울특별시 중구"))
+        given(eventRepository.updateAddressByEventIdWhenLocationSharingEnabled(1L, "서울특별시 중구"))
                 .willThrow(new IllegalStateException("DB unavailable"));
         var service = new SosAddressLookupService(geocodingClient, eventRepository, Runnable::run, homeUpdates);
 
         assertThatCode(() -> service.onAddressLookupRequested(request)).doesNotThrowAnyException();
-        verify(eventRepository).updateAddressByEventId(1L, "서울특별시 중구");
+        verify(eventRepository).updateAddressByEventIdWhenLocationSharingEnabled(1L, "서울특별시 중구");
         verifyNoInteractions(homeUpdates);
     }
 
@@ -50,7 +50,7 @@ class SosAddressLookupServiceTest {
         var service = new SosAddressLookupService(geocodingClient, eventRepository, Runnable::run, homeUpdates);
         service.onAddressLookupRequested(request);
         verifyNoInteractions(homeUpdates);
-        given(eventRepository.updateAddressByEventId(1L, "서울")).willReturn(1);
+        given(eventRepository.updateAddressByEventIdWhenLocationSharingEnabled(1L, "서울")).willReturn(1);
         service.onAddressLookupRequested(request);
         verify(homeUpdates).notifyAddressUpdated(1L);
     }
@@ -58,13 +58,13 @@ class SosAddressLookupServiceTest {
     @Test
     void missingCoordinatesSkipGeocodingAndStoreUnavailableAddress() {
         var requestWithoutCoordinates = new SosAddressLookupRequested(1L, null, null);
-        given(eventRepository.updateAddressByEventId(1L, "위치정보를 확인할 수 없어요")).willReturn(1);
+        given(eventRepository.updateAddressByEventIdWhenLocationSharingEnabled(1L, "위치정보를 확인할 수 없어요")).willReturn(1);
         var service = new SosAddressLookupService(geocodingClient, eventRepository, Runnable::run, homeUpdates);
 
         service.onAddressLookupRequested(requestWithoutCoordinates);
 
         verifyNoInteractions(geocodingClient);
-        verify(eventRepository).updateAddressByEventId(1L, "위치정보를 확인할 수 없어요");
+        verify(eventRepository).updateAddressByEventIdWhenLocationSharingEnabled(1L, "위치정보를 확인할 수 없어요");
         verify(homeUpdates).notifyAddressUpdated(1L);
     }
 }

@@ -41,7 +41,8 @@ class DeviceServiceRegisterTokenRaceTest {
             deviceRepository,
             seniorRepository,
             familyMemberRepository,
-            new BCryptPasswordEncoder()
+            new BCryptPasswordEncoder(),
+            mock(com.example.senioron.domain.permission.support.SeniorLocationSharingValidator.class)
     );
 
     @Test

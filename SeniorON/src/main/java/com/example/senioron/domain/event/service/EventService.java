@@ -23,6 +23,7 @@ import com.example.senioron.domain.notification.service.NotificationService;
 import com.example.senioron.domain.family.repository.FamilyMemberRepository;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
+import com.example.senioron.domain.permission.support.SeniorLocationSharingValidator;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.repository.UserRepository;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
@@ -56,6 +57,7 @@ public class EventService {
     private final SeniorRepository seniorRepository;
     private final FamilyMemberRepository familyMemberRepository;
     private final MeterRegistry meterRegistry;
+    private final SeniorLocationSharingValidator seniorLocationSharingValidator;
 
     /**
      * SOS 이벤트와 인앱 알림을 먼저 커밋하고, FCM은 전용 풀에서 비동기로 발송한다.
@@ -63,6 +65,7 @@ public class EventService {
      */
     public SosEventResponse createSosEvent(User user, SosEventRequest req){
         validateParent(user);
+        validateLocationSharing(user);
         EventService self = applicationContext.getBean(EventService.class);
         if (req.getClientEventId() != null) {
             Optional<SosEventResponse> replay = self.findSosReplay(user, req.getClientEventId());
@@ -125,6 +128,7 @@ public class EventService {
 
     public InactivityResponse createInactivityEvent(User user, InactivityRequest req){
         validateParent(user);
+        validateLocationSharing(user);
         EventService self = applicationContext.getBean(EventService.class);
         if (req.getClientEventId() != null) {
             Optional<InactivityResponse> replay = self.findInactivityReplay(user, req.getClientEventId());
@@ -175,6 +179,7 @@ public class EventService {
 
     public OutingReturnResponse createOutingReturnEvent(User user, OutingReturnRequest req) {
         validateParent(user);
+        validateLocationSharing(user);
         EventService self = applicationContext.getBean(EventService.class);
         if (req.getClientEventId() != null) {
             Optional<OutingReturnResponse> existing = self.findOutingReturnReplay(user, req.getClientEventId());
@@ -302,6 +307,13 @@ public class EventService {
             throw new BusinessException(ErrorCode.EVENT_SENIOR_ACCESS_DENIED);
         }
         return senior;
+    }
+
+    private void validateLocationSharing(User user) {
+        Senior senior = resolveSenior(user);
+        if (senior != null) {
+            seniorLocationSharingValidator.validate(senior);
+        }
     }
 
     private void validateParent(User user) {
