@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import com.example.senioron.global.apiPayload.code.ErrorCode;
+import com.example.senioron.global.apiPayload.exception.BusinessException;
 
 @DataJpaTest
 class PolicyVersionRepositoryTest {
@@ -130,6 +132,27 @@ class PolicyVersionRepositoryTest {
                 .hasSize(2)
                 .extracting(history -> history.getPolicyVersion().getVersion())
                 .containsExactlyInAnyOrder("1.0.0", "1.0.1");
+    }
+
+    @Test
+    void validatesRequestedPolicyTypesAgainstTheLatestVersionNotGreaterThanAppVersion() {
+        policyVersionRepository.saveAndFlush(policyVersion(PolicyType.HEALTH_INFO, "1.0.0"));
+        policyVersionRepository.saveAndFlush(policyVersion(PolicyType.LOCATION_INFO, "1.0.1"));
+        UserConsentHistoryService service = new UserConsentHistoryService(
+                policyVersionRepository, userConsentHistoryRepository);
+
+        service.validateApplicablePolicyVersions("1.0.1", java.util.List.of(PolicyType.HEALTH_INFO));
+
+        assertThatThrownBy(() -> service.validateApplicablePolicyVersions(
+                "1.0.1", java.util.List.of(PolicyType.MARKETING)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getCode())
+                                .isEqualTo(ErrorCode.POLICY_VERSION_NOT_REGISTERED));
+        assertThatThrownBy(() -> service.validateApplicablePolicyVersions(
+                "9.9.9", java.util.List.of(PolicyType.HEALTH_INFO)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getCode())
+                                .isEqualTo(ErrorCode.POLICY_VERSION_NOT_REGISTERED));
     }
 
     private PolicyVersion policyVersion(PolicyType policyType, String version) {

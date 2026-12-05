@@ -17,6 +17,7 @@ import com.example.senioron.domain.family.repository.FamilyMemberRepository;
 import com.example.senioron.domain.family.repository.FamilyRepository;
 import com.example.senioron.domain.family.service.FamilyConnectionService;
 import com.example.senioron.domain.family.service.FamilyPhotoWithdrawalService;
+import com.example.senioron.domain.health.service.HealthInfoDataCleanupService;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.service.SeniorWithdrawalService;
 import com.example.senioron.domain.user.entity.RefreshToken;
@@ -84,6 +85,7 @@ public class UserService {
     private final FamilyPhotoWithdrawalService familyPhotoWithdrawalService;
     private final UserConsentHistoryService userConsentHistoryService;
     private final SeniorPermissionSettingService seniorPermissionSettingService;
+    private final HealthInfoDataCleanupService healthInfoDataCleanupService;
 
     // 아이디 중복 확인 서비스
     public LoginIdCheckResponse checkLoginId(String loginId) {
@@ -344,6 +346,10 @@ public class UserService {
         }
 
         User user = findAuthenticatedUserForUpdate(principal);
+        userConsentHistoryService.validateApplicablePolicyVersions(
+                request.getAppVersion(), List.of(PolicyType.HEALTH_INFO));
+        boolean withdrawn = Boolean.TRUE.equals(user.getHealthInfoAgreed())
+                && Boolean.FALSE.equals(request.getMedicationConsent());
         user.updateHealthInfoAgreement(request.getMedicationConsent());
         userConsentHistoryService.recordConsentChange(
                 user,
@@ -351,6 +357,9 @@ public class UserService {
                 request.getMedicationConsent(),
                 request.getAppVersion()
         );
+        if (withdrawn) {
+            healthInfoDataCleanupService.deleteForConsentWithdrawal(user);
+        }
 
         return MedicationConsentResponse.builder()
                 .medicationConsent(user.getHealthInfoAgreed())
@@ -366,6 +375,9 @@ public class UserService {
         }
 
         User user = findAuthenticatedUserForUpdate(principal);
+
+        userConsentHistoryService.validateApplicablePolicyVersions(
+                request.getAppVersion(), requestedPolicyTypes(request));
 
         updateConsentIfPresent(user, PolicyType.SERVICE_TERMS, request.getServiceTermsAgreed(),
                 request.getAppVersion());
@@ -541,6 +553,8 @@ public class UserService {
             if (user.getRole() == Role.CHILD && requestedRole == Role.PARENT) {
                 SignupTermsAgreementValidator.validateParentLocationInfo(request.getAgreeLocationInfo());
                 validateNoOtherParentMembership(user);
+                userConsentHistoryService.validateApplicablePolicyVersions(
+                        request.getAppVersion(), List.of(PolicyType.LOCATION_INFO));
                 user.updateLocationInfoAgreement(request.getAgreeLocationInfo());
                 userConsentHistoryService.recordConsentChange(
                         user,
@@ -569,6 +583,10 @@ public class UserService {
             return;
         }
 
+        boolean healthInfoWithdrawn = policyType == PolicyType.HEALTH_INFO
+                && Boolean.TRUE.equals(user.getHealthInfoAgreed())
+                && Boolean.FALSE.equals(agreed);
+
         switch (policyType) {
             case SERVICE_TERMS -> user.updateServiceTermsAgreement(agreed);
             case PRIVACY_POLICY -> user.updatePrivacyPolicyAgreement(agreed);
@@ -584,6 +602,21 @@ public class UserService {
         if (policyType == PolicyType.LOCATION_INFO && Boolean.FALSE.equals(agreed)) {
             seniorPermissionSettingService.disableLocationSharingForConsentWithdrawal(user);
         }
+        if (healthInfoWithdrawn) {
+            healthInfoDataCleanupService.deleteForConsentWithdrawal(user);
+        }
+    }
+
+    private List<PolicyType> requestedPolicyTypes(UserConsentUpdateRequest request) {
+        List<PolicyType> policyTypes = new java.util.ArrayList<>();
+        if (request.getServiceTermsAgreed() != null) policyTypes.add(PolicyType.SERVICE_TERMS);
+        if (request.getPrivacyPolicyAgreed() != null) policyTypes.add(PolicyType.PRIVACY_POLICY);
+        if (request.getAgeOver14Agreed() != null) policyTypes.add(PolicyType.AGE_OVER_14);
+        if (request.getMarketingAgreed() != null) policyTypes.add(PolicyType.MARKETING);
+        if (request.getHealthInfoAgreed() != null) policyTypes.add(PolicyType.HEALTH_INFO);
+        if (request.getLocationInfoAgreed() != null) policyTypes.add(PolicyType.LOCATION_INFO);
+        if (request.getFamilyInfoProvisionAgreed() != null) policyTypes.add(PolicyType.FAMILY_INFO_PROVISION);
+        return policyTypes;
     }
 
     private void validateNoOtherParentMembership(User user) {
