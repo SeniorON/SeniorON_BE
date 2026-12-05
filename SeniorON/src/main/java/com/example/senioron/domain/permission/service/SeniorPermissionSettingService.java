@@ -69,12 +69,6 @@ public class SeniorPermissionSettingService {
 
         setting.update(request.getLocationEnabled(), request.getInactivityDetectionEnabled());
 
-        if (Boolean.FALSE.equals(request.getLocationEnabled())) {
-            // 뒤따르는 벌크 삭제 쿼리가 영속성 컨텍스트를 비우더라도 OFF 설정이 먼저 반영되도록 한다.
-            seniorPermissionSettingRepository.saveAndFlush(setting);
-            clearLocationInformation(senior);
-        }
-
         return SeniorPermissionSettingResponse.from(setting);
     }
 
