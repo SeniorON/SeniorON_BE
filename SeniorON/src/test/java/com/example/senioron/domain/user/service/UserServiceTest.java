@@ -224,6 +224,32 @@ class UserServiceTest {
     }
 
     @Test
+    void getsAllConsentsForAuthenticatedUser() {
+        User principal = User.builder().usersId(1L).build();
+        User user = User.builder()
+                .usersId(1L)
+                .serviceTermsAgreed(true)
+                .privacyPolicyAgreed(true)
+                .ageOver14Agreed(true)
+                .marketingAgreed(false)
+                .healthInfoAgreed(false)
+                .locationInfoAgreed(false)
+                .familyInfoProvisionAgreed(true)
+                .build();
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+
+        UserConsentResponse response = userService.getConsents(principal);
+
+        assertThat(response.getServiceTermsAgreed()).isTrue();
+        assertThat(response.getPrivacyPolicyAgreed()).isTrue();
+        assertThat(response.getAgeOver14Agreed()).isTrue();
+        assertThat(response.getMarketingAgreed()).isFalse();
+        assertThat(response.getHealthInfoAgreed()).isFalse();
+        assertThat(response.getLocationInfoAgreed()).isFalse();
+        assertThat(response.getFamilyInfoProvisionAgreed()).isTrue();
+    }
+
+    @Test
     void updatesOnlyProvidedConsentsAndRecordsOnlyThoseHistories() {
         User principal = User.builder().usersId(1L).build();
         User user = User.builder()

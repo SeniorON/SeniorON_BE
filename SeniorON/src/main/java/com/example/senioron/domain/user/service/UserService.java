@@ -365,6 +365,10 @@ public class UserService {
                 .build();
     }
 
+    public UserConsentResponse getConsents(User principal) {
+        return UserConsentResponse.from(findAuthenticatedUser(principal));
+    }
+
     public UserConsentResponse updateConsents(
             User principal,
             UserConsentUpdateRequest request

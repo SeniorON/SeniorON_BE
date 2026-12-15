@@ -100,6 +100,32 @@ class UserControllerTest {
     }
 
     @Test
+    void getsCurrentUsersAllConsents() throws Exception {
+        given(userService.getConsents(user))
+                .willReturn(UserConsentResponse.builder()
+                        .serviceTermsAgreed(true)
+                        .privacyPolicyAgreed(true)
+                        .ageOver14Agreed(true)
+                        .marketingAgreed(false)
+                        .healthInfoAgreed(false)
+                        .locationInfoAgreed(false)
+                        .familyInfoProvisionAgreed(true)
+                        .build());
+
+        mockMvc.perform(get("/api/users/me/consents"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.serviceTermsAgreed").value(true))
+                .andExpect(jsonPath("$.data.privacyPolicyAgreed").value(true))
+                .andExpect(jsonPath("$.data.ageOver14Agreed").value(true))
+                .andExpect(jsonPath("$.data.marketingAgreed").value(false))
+                .andExpect(jsonPath("$.data.healthInfoAgreed").value(false))
+                .andExpect(jsonPath("$.data.locationInfoAgreed").value(false))
+                .andExpect(jsonPath("$.data.familyInfoProvisionAgreed").value(true));
+
+        verify(userService).getConsents(user);
+    }
+
+    @Test
     void updatesOnlyProvidedCurrentUsersConsents() throws Exception {
         given(userService.updateConsents(eq(user), any()))
                 .willReturn(UserConsentResponse.builder()
