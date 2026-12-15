@@ -43,6 +43,7 @@ public class SeniorPermissionSettingService {
                 || !familyMemberRepository.existsByUserAndFamily(user, senior.getFamily())) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
+        validateLocationInfoConsent(senior);
 
         SeniorPermissionSetting setting = seniorPermissionSettingRepository.findById(senior.getSeniorId())
                 .orElseGet(() -> createDefaultSetting(senior));
@@ -64,6 +65,9 @@ public class SeniorPermissionSettingService {
 
         Senior senior = seniorRepository.findByParentUser(user)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SENIOR_NOT_FOUND));
+        if (Boolean.TRUE.equals(request.getLocationEnabled())) {
+            validateLocationInfoConsent(senior);
+        }
         SeniorPermissionSetting setting = seniorPermissionSettingRepository.findById(senior.getSeniorId())
                 .orElseGet(() -> createDefaultSetting(senior));
 
@@ -106,6 +110,21 @@ public class SeniorPermissionSettingService {
                 senior,
                 List.of(EventType.OUTING_RETURN, EventType.SOS, EventType.INACTIVITY)
         );
+    }
+
+    private void validateLocationInfoConsent(Senior senior) {
+        User parentUser = senior.getParentUser();
+        if (parentUser == null) {
+            return;
+        }
+
+        if (parentUser.getUsersId() != null) {
+            parentUser = userRepository.findById(parentUser.getUsersId()).orElse(parentUser);
+        }
+
+        if (Boolean.FALSE.equals(parentUser.getLocationInfoAgreed())) {
+            throw new BusinessException(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+        }
     }
 
     private SeniorPermissionSetting createDefaultSetting(Senior senior) {
