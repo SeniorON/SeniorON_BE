@@ -571,10 +571,11 @@ public class NotificationService {
 
         Senior senior = findSenior(seniorId);
         FamilyMember member = resolveManagedFamilyMember(user, senior);
-        if (type == NotificationSettingType.OUTING_RETURN
-                && Boolean.TRUE.equals(enabled)
-                && !hasRegisteredHomeLocation(senior)) {
-            throw new BusinessException(ErrorCode.SENIOR_HOME_LOCATION_NOT_FOUND);
+        if (type == NotificationSettingType.OUTING_RETURN && Boolean.TRUE.equals(enabled)) {
+            validateLocationInfoConsent(senior);
+            if (!hasRegisteredHomeLocation(senior)) {
+                throw new BusinessException(ErrorCode.SENIOR_HOME_LOCATION_NOT_FOUND);
+            }
         }
         NotificationSetting setting = notificationSettingRepository.findById(member.getId())
                 .orElseGet(() -> createDefaultSettingInternal(member));
@@ -590,6 +591,21 @@ public class NotificationService {
 
     private boolean hasRegisteredHomeLocation(Senior senior) {
         return senior.getLatitude() != null && senior.getLongitude() != null;
+    }
+
+    private void validateLocationInfoConsent(Senior senior) {
+        User parentUser = senior.getParentUser();
+        if (parentUser == null) {
+            return;
+        }
+
+        if (parentUser.getUsersId() != null) {
+            parentUser = userRepository.findById(parentUser.getUsersId()).orElse(parentUser);
+        }
+
+        if (Boolean.FALSE.equals(parentUser.getLocationInfoAgreed())) {
+            throw new BusinessException(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+        }
     }
 
     // 자녀가 부모님 기기의 온/오프라인 상태만 조회. 기기 중 하나라도 온라인이면 온라인으로 본다.
