@@ -63,6 +63,9 @@ public class UserSignUpRequest {
      */
     private Boolean agreeHealthInfo;
 
+    /**
+     * 회원가입에서는 선택 동의입니다.
+     */
     private Boolean agreeLocationInfo;
 
     @NotNull(message = "가족 구성원 개인정보 제공 동의 여부를 입력해 주세요.")

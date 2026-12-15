@@ -182,7 +182,6 @@ public class SocialSignupTransactionService {
         }
 
         SignupTermsAgreementValidator.validate(
-                request.getRole(),
                 request.getServiceTermsAgreed(),
                 request.getPrivacyPolicyAgreed(),
                 request.getAgeOver14Agreed(),

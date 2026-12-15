@@ -100,7 +100,6 @@ public class UserService {
     // 최종 회원가입 서비스
     public UserSignUpResponse signUp(UserSignUpRequest request) {
         SignupTermsAgreementValidator.validate(
-                request.getRole(),
                 request.getAgreeServiceTerms(),
                 request.getAgreePrivacyPolicy(),
                 request.getAgreeAgeOver14(),
@@ -551,17 +550,18 @@ public class UserService {
             }
 
             if (user.getRole() == Role.CHILD && requestedRole == Role.PARENT) {
-                SignupTermsAgreementValidator.validateParentLocationInfo(request.getAgreeLocationInfo());
                 validateNoOtherParentMembership(user);
-                userConsentHistoryService.validateApplicablePolicyVersions(
-                        request.getAppVersion(), List.of(PolicyType.LOCATION_INFO));
-                user.updateLocationInfoAgreement(request.getAgreeLocationInfo());
-                userConsentHistoryService.recordConsentChange(
-                        user,
-                        PolicyType.LOCATION_INFO,
-                        request.getAgreeLocationInfo(),
-                        request.getAppVersion()
-                );
+                if (request.getAgreeLocationInfo() != null) {
+                    userConsentHistoryService.validateApplicablePolicyVersions(
+                            request.getAppVersion(), List.of(PolicyType.LOCATION_INFO));
+                    user.updateLocationInfoAgreement(request.getAgreeLocationInfo());
+                    userConsentHistoryService.recordConsentChange(
+                            user,
+                            PolicyType.LOCATION_INFO,
+                            request.getAgreeLocationInfo(),
+                            request.getAppVersion()
+                    );
+                }
             }
             user.updateRole(requestedRole);
         }

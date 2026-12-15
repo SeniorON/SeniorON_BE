@@ -13,9 +13,7 @@ public class UserRoleUpdateRequest {
     @NotNull
     private Role role;
 
-    /**
-     * CHILD에서 PARENT로 변경할 때만 필수입니다.
-     */
+    /** 역할 변경 시에도 선택 동의입니다. */
     private Boolean agreeLocationInfo;
 
     /**
