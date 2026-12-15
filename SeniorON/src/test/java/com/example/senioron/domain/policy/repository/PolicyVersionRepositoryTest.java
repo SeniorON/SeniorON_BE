@@ -155,6 +155,42 @@ class PolicyVersionRepositoryTest {
                                 .isEqualTo(ErrorCode.POLICY_VERSION_NOT_REGISTERED));
     }
 
+    @Test
+    void returnsCurrentEffectiveAndLatestAgreedVersionForEachPolicyType() {
+        User user = userRepository.saveAndFlush(User.builder()
+                .loginId("consent-status-" + UUID.randomUUID())
+                .email("consent-status-" + UUID.randomUUID() + "@test.com")
+                .password("encoded-password")
+                .name("테스트 사용자")
+                .role(Role.PARENT)
+                .build());
+        LocalDateTime now = LocalDateTime.now();
+        PolicyVersion agreedVersion = policyVersionRepository.saveAndFlush(policyVersion(
+                PolicyType.LOCATION_INFO, "1.0.0", now.minusDays(10)
+        ));
+        policyVersionRepository.saveAndFlush(policyVersion(
+                PolicyType.LOCATION_INFO, "1.1.0", now.minusDays(1)
+        ));
+        policyVersionRepository.saveAndFlush(policyVersion(
+                PolicyType.LOCATION_INFO, "1.2.0", now.plusDays(1)
+        ));
+        userConsentHistoryRepository.saveAndFlush(UserConsentHistory.builder()
+                .user(user)
+                .policyVersion(agreedVersion)
+                .agreed(true)
+                .build());
+
+        UserConsentHistoryService service = new UserConsentHistoryService(
+                policyVersionRepository, userConsentHistoryRepository);
+
+        assertThat(service.getPolicyConsentVersionStatuses(user))
+                .anySatisfy(status -> {
+                    assertThat(status.policyType()).isEqualTo(PolicyType.LOCATION_INFO);
+                    assertThat(status.currentVersion()).isEqualTo("1.1.0");
+                    assertThat(status.agreedVersion()).isEqualTo("1.0.0");
+                });
+    }
+
     private PolicyVersion policyVersion(PolicyType policyType, String version) {
         return policyVersion(policyType, version, LocalDateTime.of(2026, 12, 5, 0, 0));
     }

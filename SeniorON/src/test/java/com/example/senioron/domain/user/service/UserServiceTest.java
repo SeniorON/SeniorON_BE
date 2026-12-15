@@ -27,6 +27,7 @@ import com.example.senioron.domain.health.service.HealthInfoDataCleanupService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
 import com.example.senioron.domain.permission.service.SeniorPermissionSettingService;
 import com.example.senioron.domain.policy.entity.PolicyType;
+import com.example.senioron.domain.policy.dto.response.PolicyConsentVersionStatusResponse;
 import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.entity.SeniorRelation;
@@ -237,6 +238,9 @@ class UserServiceTest {
                 .familyInfoProvisionAgreed(true)
                 .build();
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(userConsentHistoryService.getPolicyConsentVersionStatuses(user)).willReturn(List.of(
+                new PolicyConsentVersionStatusResponse(PolicyType.LOCATION_INFO, "1.2.0", "1.1.0")
+        ));
 
         UserConsentResponse response = userService.getConsents(principal);
 
@@ -247,6 +251,9 @@ class UserServiceTest {
         assertThat(response.getHealthInfoAgreed()).isFalse();
         assertThat(response.getLocationInfoAgreed()).isFalse();
         assertThat(response.getFamilyInfoProvisionAgreed()).isTrue();
+        assertThat(response.getPolicyVersionStatuses())
+                .containsExactly(new PolicyConsentVersionStatusResponse(
+                        PolicyType.LOCATION_INFO, "1.2.0", "1.1.0"));
     }
 
     @Test

@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 
 import com.example.senioron.domain.user.dto.response.MedicationConsentResponse;
 import com.example.senioron.domain.user.dto.response.UserConsentResponse;
+import com.example.senioron.domain.policy.dto.response.PolicyConsentVersionStatusResponse;
+import com.example.senioron.domain.policy.entity.PolicyType;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.service.ClientIpResolver;
 import com.example.senioron.domain.user.service.UserService;
@@ -110,6 +112,10 @@ class UserControllerTest {
                         .healthInfoAgreed(false)
                         .locationInfoAgreed(false)
                         .familyInfoProvisionAgreed(true)
+                        .policyVersionStatuses(List.of(
+                                new PolicyConsentVersionStatusResponse(
+                                        PolicyType.LOCATION_INFO, "1.2.0", "1.1.0")
+                        ))
                         .build());
 
         mockMvc.perform(get("/api/users/me/consents"))
@@ -120,7 +126,10 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.data.marketingAgreed").value(false))
                 .andExpect(jsonPath("$.data.healthInfoAgreed").value(false))
                 .andExpect(jsonPath("$.data.locationInfoAgreed").value(false))
-                .andExpect(jsonPath("$.data.familyInfoProvisionAgreed").value(true));
+                .andExpect(jsonPath("$.data.familyInfoProvisionAgreed").value(true))
+                .andExpect(jsonPath("$.data.policyVersionStatuses[0].policyType").value("LOCATION_INFO"))
+                .andExpect(jsonPath("$.data.policyVersionStatuses[0].currentVersion").value("1.2.0"))
+                .andExpect(jsonPath("$.data.policyVersionStatuses[0].agreedVersion").value("1.1.0"));
 
         verify(userService).getConsents(user);
     }

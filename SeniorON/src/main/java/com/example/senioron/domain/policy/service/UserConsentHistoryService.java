@@ -1,5 +1,6 @@
 package com.example.senioron.domain.policy.service;
 
+import com.example.senioron.domain.policy.dto.response.PolicyConsentVersionStatusResponse;
 import com.example.senioron.domain.policy.entity.PolicyType;
 import com.example.senioron.domain.policy.entity.PolicyVersion;
 import com.example.senioron.domain.policy.entity.UserConsentHistory;
@@ -9,8 +10,11 @@ import com.example.senioron.domain.policy.support.AppVersion;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
 import com.example.senioron.global.apiPayload.exception.BusinessException;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.Collection;
+import java.util.Arrays;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +53,18 @@ public class UserConsentHistoryService {
             String appVersion
     ) {
         recordIfPresent(user, policyType, agreed, appVersion);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PolicyConsentVersionStatusResponse> getPolicyConsentVersionStatuses(User user) {
+        LocalDateTime now = LocalDateTime.now();
+        return Arrays.stream(PolicyType.values())
+                .map(policyType -> new PolicyConsentVersionStatusResponse(
+                        policyType,
+                        findCurrentVersion(policyType, now),
+                        findAgreedVersion(user, policyType)
+                ))
+                .toList();
     }
 
     /**
@@ -105,6 +121,27 @@ public class UserConsentHistoryService {
                         .compareTo(requestedVersion) <= 0)
                 .max(Comparator.comparing(policyVersion -> AppVersion.from(policyVersion.getVersion())))
                 .orElseThrow(() -> new BusinessException(ErrorCode.POLICY_VERSION_NOT_REGISTERED));
+    }
+
+    private String findCurrentVersion(PolicyType policyType, LocalDateTime now) {
+        return policyVersionRepository.findAllByPolicyType(policyType).stream()
+                .filter(policyVersion -> !policyVersion.getEffectiveAt().isAfter(now))
+                .max(Comparator.comparing(policyVersion -> AppVersion.from(policyVersion.getVersion())))
+                .map(PolicyVersion::getVersion)
+                .orElse(null);
+    }
+
+    private String findAgreedVersion(User user, PolicyType policyType) {
+        if (user.getUsersId() == null) {
+            return null;
+        }
+
+        return userConsentHistoryRepository
+                .findTopByUserUsersIdAndPolicyVersionPolicyTypeAndAgreedTrueOrderByCreatedAtDescConsentHistoryIdDesc(
+                        user.getUsersId(), policyType
+                )
+                .map(history -> history.getPolicyVersion().getVersion())
+                .orElse(null);
     }
 
     private AppVersion parseAppVersion(String appVersion) {
