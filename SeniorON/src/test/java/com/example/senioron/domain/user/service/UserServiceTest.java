@@ -27,6 +27,7 @@ import com.example.senioron.domain.health.service.HealthInfoDataCleanupService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
 import com.example.senioron.domain.permission.service.SeniorPermissionSettingService;
 import com.example.senioron.domain.policy.entity.PolicyType;
+import com.example.senioron.domain.policy.dto.response.PolicyConsentVersionStatusResponse;
 import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.entity.SeniorRelation;
@@ -221,6 +222,38 @@ class UserServiceTest {
         MedicationConsentResponse response = userService.getMedicationConsent(principal);
 
         assertThat(response.isMedicationConsent()).isFalse();
+    }
+
+    @Test
+    void getsAllConsentsForAuthenticatedUser() {
+        User principal = User.builder().usersId(1L).build();
+        User user = User.builder()
+                .usersId(1L)
+                .serviceTermsAgreed(true)
+                .privacyPolicyAgreed(true)
+                .ageOver14Agreed(true)
+                .marketingAgreed(false)
+                .healthInfoAgreed(false)
+                .locationInfoAgreed(false)
+                .familyInfoProvisionAgreed(true)
+                .build();
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(userConsentHistoryService.getPolicyConsentVersionStatuses(user)).willReturn(List.of(
+                new PolicyConsentVersionStatusResponse(PolicyType.LOCATION_INFO, "1.2.0", "1.1.0")
+        ));
+
+        UserConsentResponse response = userService.getConsents(principal);
+
+        assertThat(response.getServiceTermsAgreed()).isTrue();
+        assertThat(response.getPrivacyPolicyAgreed()).isTrue();
+        assertThat(response.getAgeOver14Agreed()).isTrue();
+        assertThat(response.getMarketingAgreed()).isFalse();
+        assertThat(response.getHealthInfoAgreed()).isFalse();
+        assertThat(response.getLocationInfoAgreed()).isFalse();
+        assertThat(response.getFamilyInfoProvisionAgreed()).isTrue();
+        assertThat(response.getPolicyVersionStatuses())
+                .containsExactly(new PolicyConsentVersionStatusResponse(
+                        PolicyType.LOCATION_INFO, "1.2.0", "1.1.0"));
     }
 
     @Test

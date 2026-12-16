@@ -11,4 +11,9 @@ public interface UserConsentHistoryRepository extends JpaRepository<UserConsentH
             Long usersId,
             PolicyType policyType
     );
+
+    Optional<UserConsentHistory> findTopByUserUsersIdAndPolicyVersionPolicyTypeAndAgreedTrueOrderByCreatedAtDescConsentHistoryIdDesc(
+            Long usersId,
+            PolicyType policyType
+    );
 }
