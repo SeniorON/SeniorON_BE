@@ -27,6 +27,7 @@ import com.example.senioron.domain.health.service.HealthInfoDataCleanupService;
 import com.example.senioron.domain.inactivity.service.InactivitySettingService;
 import com.example.senioron.domain.permission.service.SeniorPermissionSettingService;
 import com.example.senioron.domain.policy.entity.PolicyType;
+import com.example.senioron.domain.policy.dto.response.PolicyConsentVersionStatusResponse;
 import com.example.senioron.domain.policy.service.UserConsentHistoryService;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.entity.SeniorRelation;
@@ -153,8 +154,8 @@ class UserServiceTest {
     }
 
     @Test
-    void signUpSavesRequestedRole() {
-        UserSignUpRequest request = createSignUpRequest(Role.CHILD);
+    void signUpAllowsLocationAgreementOptOutForParent() {
+        UserSignUpRequest request = createSignUpRequest(Role.PARENT);
         SignupEmailVerificationCode savedCode = createVerifiedSignupEmailVerificationCode();
         given(userRepository.existsByLoginId("testId")).willReturn(false);
         given(userRepository.existsByEmail(EMAIL)).willReturn(false);
@@ -171,7 +172,7 @@ class UserServiceTest {
         verify(userRepository).save(userCaptor.capture());
         User savedUser = userCaptor.getValue();
 
-        assertThat(savedUser.getRole()).isEqualTo(Role.CHILD);
+        assertThat(savedUser.getRole()).isEqualTo(Role.PARENT);
         assertThat(savedUser.getServiceTermsAgreed()).isTrue();
         assertThat(savedUser.getPrivacyPolicyAgreed()).isTrue();
         assertThat(savedUser.getAgeOver14Agreed()).isTrue();
@@ -179,7 +180,7 @@ class UserServiceTest {
         assertThat(savedUser.getHealthInfoAgreed()).isFalse();
         assertThat(savedUser.getLocationInfoAgreed()).isFalse();
         assertThat(savedUser.getFamilyInfoProvisionAgreed()).isTrue();
-        assertThat(response.getRole()).isEqualTo(Role.CHILD);
+        assertThat(response.getRole()).isEqualTo(Role.PARENT);
         verify(userConsentHistoryService).recordSignupConsents(savedUser, "1.0.0");
         verify(signupEmailVerificationCodeRepository).delete(savedCode);
     }
@@ -221,6 +222,38 @@ class UserServiceTest {
         MedicationConsentResponse response = userService.getMedicationConsent(principal);
 
         assertThat(response.isMedicationConsent()).isFalse();
+    }
+
+    @Test
+    void getsAllConsentsForAuthenticatedUser() {
+        User principal = User.builder().usersId(1L).build();
+        User user = User.builder()
+                .usersId(1L)
+                .serviceTermsAgreed(true)
+                .privacyPolicyAgreed(true)
+                .ageOver14Agreed(true)
+                .marketingAgreed(false)
+                .healthInfoAgreed(false)
+                .locationInfoAgreed(false)
+                .familyInfoProvisionAgreed(true)
+                .build();
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(userConsentHistoryService.getPolicyConsentVersionStatuses(user)).willReturn(List.of(
+                new PolicyConsentVersionStatusResponse(PolicyType.LOCATION_INFO, "1.2.0", "1.1.0")
+        ));
+
+        UserConsentResponse response = userService.getConsents(principal);
+
+        assertThat(response.getServiceTermsAgreed()).isTrue();
+        assertThat(response.getPrivacyPolicyAgreed()).isTrue();
+        assertThat(response.getAgeOver14Agreed()).isTrue();
+        assertThat(response.getMarketingAgreed()).isFalse();
+        assertThat(response.getHealthInfoAgreed()).isFalse();
+        assertThat(response.getLocationInfoAgreed()).isFalse();
+        assertThat(response.getFamilyInfoProvisionAgreed()).isTrue();
+        assertThat(response.getPolicyVersionStatuses())
+                .containsExactly(new PolicyConsentVersionStatusResponse(
+                        PolicyType.LOCATION_INFO, "1.2.0", "1.1.0"));
     }
 
     @Test
@@ -440,38 +473,45 @@ class UserServiceTest {
     }
 
     @Test
-    void changingRoleFromChildToParentRejectsFalseLocationAgreement() {
+    void changingRoleFromChildToParentAllowsLocationAgreementOptOut() {
         User child = createChild(1L, null, ManagerType.NONE);
         UserRoleUpdateRequest request = createRoleUpdateRequest(Role.PARENT, false);
         given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(child));
         given(userRepository.findById(1L)).willReturn(Optional.of(child));
         given(familyMemberRepository.findAllByUserWithFamilyAndSeniorOrderByIdAsc(child)).willReturn(List.of());
 
-        assertThatThrownBy(() -> userService.updateRole(child, request))
-                .isInstanceOf(BusinessException.class)
-                .asInstanceOf(type(BusinessException.class))
-                .extracting(BusinessException::getCode)
-                .isEqualTo(ErrorCode.REQUIRED_TERMS_NOT_AGREED);
+        UserRoleUpdateResponse response = userService.updateRole(child, request);
 
-        assertThat(child.getRole()).isEqualTo(Role.CHILD);
-        assertThat(child.getLocationInfoAgreed()).isNull();
+        assertThat(response.getRole()).isEqualTo(Role.PARENT);
+        assertThat(child.getRole()).isEqualTo(Role.PARENT);
+        assertThat(child.getLocationInfoAgreed()).isFalse();
+        verify(userConsentHistoryService).recordConsentChange(
+                child,
+                PolicyType.LOCATION_INFO,
+                false,
+                "1.0.0"
+        );
     }
 
     @Test
-    void changingRoleFromChildToParentRejectsMissingLocationAgreement() {
+    void changingRoleFromChildToParentAllowsOmittedLocationAgreement() {
         User child = createChild(1L, null, ManagerType.NONE);
         UserRoleUpdateRequest request = createRoleUpdateRequest(Role.PARENT, null);
         given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(child));
         given(userRepository.findById(1L)).willReturn(Optional.of(child));
         given(familyMemberRepository.findAllByUserWithFamilyAndSeniorOrderByIdAsc(child)).willReturn(List.of());
 
-        assertThatThrownBy(() -> userService.updateRole(child, request))
-                .isInstanceOf(BusinessException.class)
-                .asInstanceOf(type(BusinessException.class))
-                .extracting(BusinessException::getCode)
-                .isEqualTo(ErrorCode.REQUIRED_TERMS_NOT_AGREED);
+        UserRoleUpdateResponse response = userService.updateRole(child, request);
 
-        assertThat(child.getRole()).isEqualTo(Role.CHILD);
+        assertThat(response.getRole()).isEqualTo(Role.PARENT);
+        assertThat(child.getRole()).isEqualTo(Role.PARENT);
+        assertThat(child.getLocationInfoAgreed()).isNull();
+        verify(userConsentHistoryService, never()).validateApplicablePolicyVersions(
+                anyString(), eq(List.of(PolicyType.LOCATION_INFO))
+        );
+        verify(userConsentHistoryService, never()).recordConsentChange(
+                any(User.class), eq(PolicyType.LOCATION_INFO), any(), anyString()
+        );
     }
 
     @Test

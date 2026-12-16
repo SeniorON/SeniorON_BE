@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 
 import com.example.senioron.domain.user.dto.response.MedicationConsentResponse;
 import com.example.senioron.domain.user.dto.response.UserConsentResponse;
+import com.example.senioron.domain.policy.dto.response.PolicyConsentVersionStatusResponse;
+import com.example.senioron.domain.policy.entity.PolicyType;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.service.ClientIpResolver;
 import com.example.senioron.domain.user.service.UserService;
@@ -97,6 +99,39 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.code").value("COMMON400"));
 
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    void getsCurrentUsersAllConsents() throws Exception {
+        given(userService.getConsents(user))
+                .willReturn(UserConsentResponse.builder()
+                        .serviceTermsAgreed(true)
+                        .privacyPolicyAgreed(true)
+                        .ageOver14Agreed(true)
+                        .marketingAgreed(false)
+                        .healthInfoAgreed(false)
+                        .locationInfoAgreed(false)
+                        .familyInfoProvisionAgreed(true)
+                        .policyVersionStatuses(List.of(
+                                new PolicyConsentVersionStatusResponse(
+                                        PolicyType.LOCATION_INFO, "1.2.0", "1.1.0")
+                        ))
+                        .build());
+
+        mockMvc.perform(get("/api/users/me/consents"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.serviceTermsAgreed").value(true))
+                .andExpect(jsonPath("$.data.privacyPolicyAgreed").value(true))
+                .andExpect(jsonPath("$.data.ageOver14Agreed").value(true))
+                .andExpect(jsonPath("$.data.marketingAgreed").value(false))
+                .andExpect(jsonPath("$.data.healthInfoAgreed").value(false))
+                .andExpect(jsonPath("$.data.locationInfoAgreed").value(false))
+                .andExpect(jsonPath("$.data.familyInfoProvisionAgreed").value(true))
+                .andExpect(jsonPath("$.data.policyVersionStatuses[0].policyType").value("LOCATION_INFO"))
+                .andExpect(jsonPath("$.data.policyVersionStatuses[0].currentVersion").value("1.2.0"))
+                .andExpect(jsonPath("$.data.policyVersionStatuses[0].agreedVersion").value("1.1.0"));
+
+        verify(userService).getConsents(user);
     }
 
     @Test

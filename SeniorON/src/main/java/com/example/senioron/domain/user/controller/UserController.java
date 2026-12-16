@@ -122,6 +122,14 @@ public class UserController {
         return Response.ok(userService.updateMedicationConsent(user, request));
     }
 
+    @Operation(summary = "통합 약관 동의 여부 조회", description = "현재 로그인한 사용자의 7개 약관 동의 상태를 조회합니다.")
+    @GetMapping("/me/consents")
+    public Response<UserConsentResponse> getConsents(
+            @AuthenticationPrincipal User user
+    ) {
+        return Response.ok(userService.getConsents(user));
+    }
+
     @Operation(summary = "통합 약관 동의 수정", description = "입력한 동의 항목만 현재 상태와 이력을 갱신합니다. null 항목은 유지됩니다.")
     @PatchMapping("/me/consents")
     public Response<UserConsentResponse> updateConsents(

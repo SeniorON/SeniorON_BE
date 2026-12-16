@@ -129,6 +129,43 @@ class SeniorPermissionSettingServiceTest {
     }
 
     @Test
+    void locationConsentWithdrawalBlocksReadingLocationSharingSetting() {
+        User child = User.builder().usersId(USER_ID).role(Role.CHILD).build();
+        User parent = User.builder().usersId(3L).role(Role.PARENT).locationInfoAgreed(false).build();
+        Family family = Family.builder().build();
+        Senior senior = Senior.builder().seniorId(SENIOR_ID).family(family).parentUser(parent).build();
+
+        given(userRepository.findById(USER_ID)).willReturn(Optional.of(child));
+        given(userRepository.findById(3L)).willReturn(Optional.of(parent));
+        given(seniorRepository.findById(SENIOR_ID)).willReturn(Optional.of(senior));
+        given(familyMemberRepository.existsByUserAndFamily(child, family)).willReturn(true);
+
+        assertThatThrownBy(() -> service.getSetting(child, SENIOR_ID))
+                .asInstanceOf(type(BusinessException.class))
+                .extracting(BusinessException::getCode)
+                .isEqualTo(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+        verifyNoInteractions(settingRepository);
+    }
+
+    @Test
+    void locationConsentWithdrawalBlocksEnablingLocationSharing() {
+        User parent = User.builder().usersId(USER_ID).role(Role.PARENT).locationInfoAgreed(false).build();
+        Senior senior = Senior.builder().seniorId(SENIOR_ID).parentUser(parent).build();
+        SeniorPermissionSettingUpdateRequest request = SeniorPermissionSettingUpdateRequest.builder()
+                .locationEnabled(true)
+                .build();
+
+        given(userRepository.findById(USER_ID)).willReturn(Optional.of(parent));
+        given(seniorRepository.findByParentUser(parent)).willReturn(Optional.of(senior));
+
+        assertThatThrownBy(() -> service.updateMySetting(parent, request))
+                .asInstanceOf(type(BusinessException.class))
+                .extracting(BusinessException::getCode)
+                .isEqualTo(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+        verifyNoInteractions(settingRepository);
+    }
+
+    @Test
     void consentWithdrawalDisablesLocationSharingAndClearsLocationData() {
         User parent = User.builder().usersId(USER_ID).role(Role.PARENT).build();
         Senior senior = Senior.builder().seniorId(SENIOR_ID).parentUser(parent).build();
