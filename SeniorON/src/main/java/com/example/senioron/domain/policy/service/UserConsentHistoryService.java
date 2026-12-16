@@ -73,10 +73,20 @@ public class UserConsentHistoryService {
      */
     public void validateApplicablePolicyVersions(String appVersion, Collection<PolicyType> policyTypes) {
         AppVersion requestedVersion = parseAppVersion(appVersion);
-        validateRegisteredAppVersion(requestedVersion);
-        policyTypes.stream()
+        List<PolicyType> distinctPolicyTypes = policyTypes.stream()
                 .distinct()
+                .toList();
+        validatePolicyTypesRegistered(distinctPolicyTypes);
+        distinctPolicyTypes.stream()
                 .forEach(policyType -> resolveApplicablePolicyVersion(policyType, requestedVersion));
+    }
+
+    private void validatePolicyTypesRegistered(Collection<PolicyType> policyTypes) {
+        boolean hasUnregisteredPolicyType = policyTypes.stream()
+                .anyMatch(policyType -> !policyVersionRepository.existsByPolicyType(policyType));
+        if (hasUnregisteredPolicyType) {
+            throw new BusinessException(ErrorCode.POLICY_VERSION_NOT_REGISTERED);
+        }
     }
 
     private void recordIfPresent(
@@ -152,12 +162,4 @@ public class UserConsentHistoryService {
         }
     }
 
-    private void validateRegisteredAppVersion(AppVersion requestedVersion) {
-        boolean registered = policyVersionRepository.findAll().stream()
-                .map(policyVersion -> AppVersion.from(policyVersion.getVersion()))
-                .anyMatch(version -> version.compareTo(requestedVersion) == 0);
-        if (!registered) {
-            throw new BusinessException(ErrorCode.POLICY_VERSION_NOT_REGISTERED);
-        }
-    }
 }
