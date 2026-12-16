@@ -11,6 +11,7 @@ import com.example.senioron.domain.user.entity.Role;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.repository.UserRepository;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -148,11 +149,36 @@ class PolicyVersionRepositoryTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getCode())
                                 .isEqualTo(ErrorCode.POLICY_VERSION_NOT_REGISTERED));
+        service.validateApplicablePolicyVersions("9.9.9", java.util.List.of(PolicyType.HEALTH_INFO));
+    }
+
+    @Test
+    void requiresAnInitialRegistrationForEveryPolicyTypeDuringSignupValidation() {
+        Arrays.stream(PolicyType.values())
+                .filter(policyType -> policyType != PolicyType.FAMILY_INFO_PROVISION)
+                .forEach(policyType -> policyVersionRepository.saveAndFlush(
+                        policyVersion(policyType, "1.0.0")
+                ));
+        UserConsentHistoryService service = new UserConsentHistoryService(
+                policyVersionRepository, userConsentHistoryRepository);
+
         assertThatThrownBy(() -> service.validateApplicablePolicyVersions(
-                "9.9.9", java.util.List.of(PolicyType.HEALTH_INFO)))
+                "1.0.1", Arrays.asList(PolicyType.values())))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getCode())
                                 .isEqualTo(ErrorCode.POLICY_VERSION_NOT_REGISTERED));
+    }
+
+    @Test
+    void acceptsSignupAppVersionWhenAllPolicyTypesHaveOlderRegisteredVersions() {
+        Arrays.stream(PolicyType.values())
+                .forEach(policyType -> policyVersionRepository.saveAndFlush(
+                        policyVersion(policyType, "1.0.0")
+                ));
+        UserConsentHistoryService service = new UserConsentHistoryService(
+                policyVersionRepository, userConsentHistoryRepository);
+
+        service.validateApplicablePolicyVersions("1.0.1", Arrays.asList(PolicyType.values()));
     }
 
     @Test

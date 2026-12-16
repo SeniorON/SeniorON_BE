@@ -11,4 +11,6 @@ public interface PolicyVersionRepository extends JpaRepository<PolicyVersion, Lo
     Optional<PolicyVersion> findByPolicyTypeAndVersion(PolicyType policyType, String version);
 
     List<PolicyVersion> findAllByPolicyType(PolicyType policyType);
+
+    boolean existsByPolicyType(PolicyType policyType);
 }
