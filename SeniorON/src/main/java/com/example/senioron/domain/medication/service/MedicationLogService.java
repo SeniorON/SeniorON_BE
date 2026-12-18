@@ -147,7 +147,10 @@ public class MedicationLogService {
                         seniorId
                 );
 
-        seniorHealthInfoConsentValidator.validate(parentUser);
+        // 월간 조회 중 누락된 복약 로그를 생성하므로, 건강정보 쓰기 락이 필요하다.
+        parentUser = seniorHealthInfoConsentValidator.lockAndValidateForWrite(
+                parentUser.getUsersId()
+        );
 
         return getMonthlyMedicationSchedules(
                 parentUser,
@@ -400,7 +403,9 @@ public class MedicationLogService {
             );
         }
 
-        seniorHealthInfoConsentValidator.validate(parentUser);
+        parentUser = seniorHealthInfoConsentValidator.lockAndValidateForWrite(
+                parentUser.getUsersId()
+        );
 
         LocalDateTime now =
                 LocalDateTime.now(
@@ -465,7 +470,9 @@ public class MedicationLogService {
             );
         }
 
-        seniorHealthInfoConsentValidator.validate(parentUser);
+        parentUser = seniorHealthInfoConsentValidator.lockAndValidateForWrite(
+                parentUser.getUsersId()
+        );
 
         MedicationLog medicationLog =
                 medicationLogRepository
@@ -691,6 +698,10 @@ public class MedicationLogService {
             );
         }
 
+        parentUser = seniorHealthInfoConsentValidator.lockAndValidateForWrite(
+                parentUser.getUsersId()
+        );
+
         LocalDate startDate =
                 LocalDate.now(
                         KOREA_ZONE_ID
@@ -754,6 +765,10 @@ public class MedicationLogService {
                     ErrorCode.FORBIDDEN
             );
         }
+
+        parentUser = seniorHealthInfoConsentValidator.lockAndValidateForWrite(
+                parentUser.getUsersId()
+        );
 
         LocalDate today =
                 LocalDate.now(
@@ -847,6 +862,16 @@ public class MedicationLogService {
                     parentMedications.get(0)
                             .getUser();
 
+            Optional<User> lockedParentUser = seniorHealthInfoConsentValidator
+                    .findHealthInfoConsentingUserForWrite(parentUser.getUsersId());
+            if (lockedParentUser.isEmpty()) {
+                log.info(
+                        "건강정보 동의가 없어 복약 로그 생성을 건너뜁니다. parentUserId={}",
+                        parentUser.getUsersId()
+                );
+                continue;
+            }
+
             List<Medication> schedulableMedications =
                     parentMedications.stream()
                             .filter(
@@ -855,7 +880,7 @@ public class MedicationLogService {
                             .toList();
 
             createMissingMedicationLogsForRange(
-                    parentUser,
+                    lockedParentUser.get(),
                     schedulableMedications,
                     date,
                     date.plusDays(1)
