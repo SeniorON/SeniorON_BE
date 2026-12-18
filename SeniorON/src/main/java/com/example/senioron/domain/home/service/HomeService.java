@@ -327,10 +327,9 @@ public class HomeService {
                         seniorId
                 );
 
-        seniorHealthInfoConsentValidator.validate(seniorProfile);
-
         User seniorUser =
                 seniorProfile.getParentUser();
+        boolean healthInfoConsentGranted = hasHealthInfoConsent(seniorUser);
 
         long afterDeviceCheck = System.nanoTime();
         Optional<Device> latestDevice =
@@ -399,7 +398,7 @@ public class HomeService {
                         : getMusicCardResponse(seniorUser);
 
         TodayScheduleResponse todaySchedule =
-                deviceDisconnected || seniorUser == null
+                !healthInfoConsentGranted || deviceDisconnected || seniorUser == null
                         ? null
                         : getTodayHospitalSchedule(
                         seniorUser
@@ -687,7 +686,7 @@ public class HomeService {
             );
         }
 
-        seniorHealthInfoConsentValidator.validate(parent);
+        boolean healthInfoConsentGranted = hasHealthInfoConsent(parent);
 
         boolean deviceDisconnected =
                 deviceRepository
@@ -725,7 +724,9 @@ public class HomeService {
                         : getFontSize(parent);
 
         TodayScheduleResponse todaySchedule =
-                deviceDisconnected
+                !healthInfoConsentGranted
+                        ? null
+                        : deviceDisconnected
                         ? TodayScheduleResponse.empty()
                         : getTodayHospitalSchedule(parent);
 
@@ -942,6 +943,12 @@ public class HomeService {
         return TodayScheduleResponse.count(
                 scheduleCount
         );
+    }
+
+    private boolean hasHealthInfoConsent(User user) {
+        return user != null
+                && user.getUsersId() != null
+                && seniorHealthInfoConsentValidator.isHealthInfoConsentGranted(user.getUsersId());
     }
 
     /**

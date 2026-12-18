@@ -28,9 +28,11 @@ import com.example.senioron.domain.user.repository.UserRepository;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
 import com.example.senioron.global.apiPayload.exception.BusinessException;
 import com.example.senioron.domain.home.dto.response.HomeResponse;
+import com.example.senioron.domain.home.dto.response.SeniorHomeResponse;
 import com.example.senioron.domain.home.entity.HomeSetting;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.*;
 import static org.mockito.BDDMockito.given;
 
@@ -286,6 +288,66 @@ class HomeServiceOfflineTest {
         assertEquals(false, response.getMusicCard().getEnabled());
 
         verify(homeSettingRepository, never()).findByUser(seniorUser);
+    }
+
+    @Test
+    void getHomeReturnsNullTodayScheduleWhenSeniorHasNotAgreedToHealthInfo() {
+        mockDevice(DeviceStatus.ONLINE);
+        mockExistingHomeSettings();
+        given(seniorHealthInfoConsentValidator.isHealthInfoConsentGranted(seniorUser.getUsersId()))
+                .willReturn(false);
+
+        HomeResponse response = homeService.getHome(10L);
+
+        assertEquals(null, response.getTodaySchedule());
+        verifyNoInteractions(hospitalRepository);
+    }
+
+    @Test
+    void getSeniorHomeReturnsNullTodayScheduleWhenSeniorHasNotAgreedToHealthInfo() {
+        mockDevice(DeviceStatus.ONLINE);
+        mockExistingHomeSettings();
+        given(seniorHealthInfoConsentValidator.isHealthInfoConsentGranted(seniorUser.getUsersId()))
+                .willReturn(false);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(seniorUser, null)
+        );
+
+        SeniorHomeResponse response = homeService.getSeniorHome();
+
+        assertEquals(null, response.getTodaySchedule());
+        verifyNoInteractions(hospitalRepository);
+    }
+
+    @Test
+    void getHomeReturnsTodayScheduleWhenSeniorHasAgreedToHealthInfo() {
+        mockDevice(DeviceStatus.ONLINE);
+        mockExistingHomeSettings();
+        given(seniorHealthInfoConsentValidator.isHealthInfoConsentGranted(seniorUser.getUsersId()))
+                .willReturn(true);
+        given(hospitalRepository.findByUserAndScheduleDateBetweenOrderByScheduleDateAscScheduleTimeAsc(
+                seniorUser, java.time.LocalDate.now(), java.time.LocalDate.now()
+        )).willReturn(List.of());
+
+        HomeResponse response = homeService.getHome(10L);
+
+        assertNotNull(response.getTodaySchedule());
+    }
+
+    private void mockExistingHomeSettings() {
+        given(userRepository.findByIdForUpdate(seniorUser.getUsersId()))
+                .willReturn(Optional.of(seniorUser));
+        Home savedButton = mock(Home.class);
+        given(savedButton.getButtonOrder()).willReturn(1);
+        given(savedButton.getButtonName()).willReturn("전화");
+        given(savedButton.getActionType()).willReturn(ActionType.DEFAULT);
+        given(savedButton.getActionValue()).willReturn("PHONE");
+        given(homeRepository.findAllByUserOrderByButtonOrderAsc(seniorUser))
+                .willReturn(List.of(savedButton));
+        HomeSetting setting = mock(HomeSetting.class);
+        given(setting.getFontSize()).willReturn(FontSize.LARGE);
+        given(homeSettingRepository.findByUser(seniorUser))
+                .willReturn(Optional.of(setting));
     }
 
 
