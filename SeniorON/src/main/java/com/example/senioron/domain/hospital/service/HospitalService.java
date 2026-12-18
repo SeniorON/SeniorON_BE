@@ -345,8 +345,9 @@ public class HospitalService {
         }
 
         validateChildAccessToSenior(requester, senior);
-        seniorHealthInfoConsentValidator.validate(senior);
-        return parentUser;
+        return seniorHealthInfoConsentValidator.lockAndValidateForWrite(
+                parentUser.getUsersId()
+        );
     }
 
     private User getWritableParentOrThrow(
