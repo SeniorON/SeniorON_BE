@@ -28,6 +28,10 @@ public class SeniorLocationSharingValidator {
         }
     }
 
+    public boolean isLocationSharingAllowed(Senior senior) {
+        return !isLocationInfoConsentWithdrawn(senior) && isLocationSharingEnabled(senior);
+    }
+
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
     public boolean isLocationSharingEnabled(Senior senior) {
         if (senior == null || senior.getSeniorId() == null) {

@@ -56,6 +56,9 @@ class EventServiceDetailAccessTest {
                 meterRegistry,
                 org.mockito.Mockito.mock(
                         com.example.senioron.domain.permission.support.SeniorLocationSharingValidator.class
+                ),
+                org.mockito.Mockito.mock(
+                        com.example.senioron.domain.permission.repository.SeniorPermissionSettingRepository.class
                 ));
     }
 

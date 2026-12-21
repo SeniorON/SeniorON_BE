@@ -46,16 +46,16 @@ public class SosEventResponse {
                 .build();
     }
 
-    public static SosEventResponse replay(Event event, String responseAddress) {
+    public static SosEventResponse replay(Event event, String responseAddress, boolean locationSharingAllowed) {
         return SosEventResponse.builder()
                 .seniorId(event.getSenior() == null ? null : event.getSenior().getSeniorId())
                 .notificationStatus(event.getPreparationStatus())
                 .reason(event.getPreparationReason())
                 .receiverCount(event.getPreparationReceiverCount() == null ? 0 : event.getPreparationReceiverCount())
                 .id(event.getEventId())
-                .latitude(event.getLatitude())
-                .longitude(event.getLongitude())
-                .address(responseAddress)
+                .latitude(locationSharingAllowed ? event.getLatitude() : null)
+                .longitude(locationSharingAllowed ? event.getLongitude() : null)
+                .address(locationSharingAllowed ? responseAddress : null)
                 .deviceBattery(event.getDeviceBattery())
                 .build();
     }
