@@ -222,15 +222,21 @@ class SeniorPermissionSettingControllerIntegrationTest {
     }
 
     @Test
-    void withdrawnLocationInfoConsentBlocksLocationSharingSettingReadAndEnable() throws Exception {
+    void withdrawnLocationInfoConsentAllowsSettingReadButBlocksLocationSharingEnable() throws Exception {
         User consentWithdrawnParent = users.findById(parent.getUsersId()).orElseThrow();
         consentWithdrawnParent.updateLocationInfoAgreement(false);
         users.saveAndFlush(consentWithdrawnParent);
+        settings.saveAndFlush(SeniorPermissionSetting.builder()
+                .senior(senior)
+                .locationEnabled(false)
+                .inactivityDetectionEnabled(true)
+                .build());
         entityManager.clear();
 
         mvc.perform(get(path(senior)).header("Authorization", auth(child)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED.getCode()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.locationEnabled").value(false))
+                .andExpect(jsonPath("$.data.inactivityDetectionEnabled").value(true));
 
         mvc.perform(patch(myPath())
                         .header("Authorization", auth(parent))

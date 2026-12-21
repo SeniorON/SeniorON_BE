@@ -43,7 +43,6 @@ public class SeniorPermissionSettingService {
                 || !familyMemberRepository.existsByUserAndFamily(user, senior.getFamily())) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
-        validateLocationInfoConsent(senior);
 
         SeniorPermissionSetting setting = seniorPermissionSettingRepository.findById(senior.getSeniorId())
                 .orElseGet(() -> createDefaultSetting(senior));
