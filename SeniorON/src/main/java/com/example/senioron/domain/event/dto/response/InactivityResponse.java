@@ -43,16 +43,16 @@ public class InactivityResponse {
                 .build();
     }
 
-    public static InactivityResponse replay(Event event) {
+    public static InactivityResponse replay(Event event, boolean locationSharingAllowed) {
         return InactivityResponse.builder()
                 .seniorId(event.getSenior() == null ? null : event.getSenior().getSeniorId())
                 .notificationStatus(event.getPreparationStatus())
                 .reason(event.getPreparationReason())
                 .receiverCount(event.getPreparationReceiverCount() == null ? 0 : event.getPreparationReceiverCount())
                 .id(event.getEventId())
-                .address(event.getAddress())
-                .latitude(event.getLatitude())
-                .longitude(event.getLongitude())
+                .address(locationSharingAllowed ? event.getAddress() : null)
+                .latitude(locationSharingAllowed ? event.getLatitude() : null)
+                .longitude(locationSharingAllowed ? event.getLongitude() : null)
                 .LastSeenAt(event.getLastSeenAt())
                 .build();
     }
