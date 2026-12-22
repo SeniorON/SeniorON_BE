@@ -172,6 +172,24 @@ class SeniorPermissionSettingServiceTest {
     }
 
     @Test
+    void missingLocationConsentBlocksEnablingLocationSharing() {
+        User parent = User.builder().usersId(USER_ID).role(Role.PARENT).locationInfoAgreed(null).build();
+        Senior senior = Senior.builder().seniorId(SENIOR_ID).parentUser(parent).build();
+        SeniorPermissionSettingUpdateRequest request = SeniorPermissionSettingUpdateRequest.builder()
+                .locationEnabled(true)
+                .build();
+
+        given(userRepository.findById(USER_ID)).willReturn(Optional.of(parent));
+        given(seniorRepository.findByParentUser(parent)).willReturn(Optional.of(senior));
+
+        assertThatThrownBy(() -> service.updateMySetting(parent, request))
+                .asInstanceOf(type(BusinessException.class))
+                .extracting(BusinessException::getCode)
+                .isEqualTo(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+        verifyNoInteractions(settingRepository);
+    }
+
+    @Test
     void consentWithdrawalDisablesLocationSharingAndClearsLocationData() {
         User parent = User.builder().usersId(USER_ID).role(Role.PARENT).build();
         Senior senior = Senior.builder().seniorId(SENIOR_ID).parentUser(parent).build();
