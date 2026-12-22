@@ -61,6 +61,9 @@ class EventServiceRiskLinkTest {
                 meterRegistry,
                 org.mockito.Mockito.mock(
                         com.example.senioron.domain.permission.support.SeniorLocationSharingValidator.class
+                ),
+                org.mockito.Mockito.mock(
+                        com.example.senioron.domain.permission.repository.SeniorPermissionSettingRepository.class
                 ));
 
         senior = User.builder().usersId(1L).name("시니어").role(Role.PARENT).build();

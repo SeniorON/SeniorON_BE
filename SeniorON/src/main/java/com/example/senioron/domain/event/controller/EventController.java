@@ -42,7 +42,11 @@ public class EventController {
             @AuthenticationPrincipal User user,
             @Valid @RequestBody InactivityRequest req
     ) {
-        return Response.ok(eventService.createInactivityEvent(user, req));
+        InactivityResponse response = eventService.createInactivityEvent(user, req);
+        if (response == null) {
+            return Response.okNoData("무활동 감지가 비활성화되어 이벤트를 생성하지 않았습니다.");
+        }
+        return Response.ok(response);
     }
     @Operation(summary = "외출,귀가 이벤트 생성", description = "사용자의 외출,귀가 이벤트를 생성합니다")
     @PostMapping("/outing-return")

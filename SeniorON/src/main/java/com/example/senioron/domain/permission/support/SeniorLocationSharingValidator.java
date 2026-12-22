@@ -19,13 +19,17 @@ public class SeniorLocationSharingValidator {
     private final UserRepository userRepository;
 
     public void validate(Senior senior) {
-        if (isLocationInfoConsentWithdrawn(senior)) {
+        if (isLocationInfoConsentNotGranted(senior)) {
             throw new BusinessException(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
         }
 
         if (!isLocationSharingEnabled(senior)) {
             throw new BusinessException(ErrorCode.SENIOR_LOCATION_SHARING_DISABLED);
         }
+    }
+
+    public boolean isLocationSharingAllowed(Senior senior) {
+        return !isLocationInfoConsentNotGranted(senior) && isLocationSharingEnabled(senior);
     }
 
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
@@ -39,7 +43,7 @@ public class SeniorLocationSharingValidator {
                 .orElse(true);
     }
 
-    private boolean isLocationInfoConsentWithdrawn(Senior senior) {
+    private boolean isLocationInfoConsentNotGranted(Senior senior) {
         if (senior == null || senior.getParentUser() == null) {
             return false;
         }
@@ -49,6 +53,6 @@ public class SeniorLocationSharingValidator {
             parentUser = userRepository.findById(parentUser.getUsersId()).orElse(parentUser);
         }
 
-        return Boolean.FALSE.equals(parentUser.getLocationInfoAgreed());
+        return !Boolean.TRUE.equals(parentUser.getLocationInfoAgreed());
     }
 }

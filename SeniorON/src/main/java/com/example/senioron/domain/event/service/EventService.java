@@ -24,6 +24,7 @@ import com.example.senioron.domain.family.repository.FamilyMemberRepository;
 import com.example.senioron.domain.senior.entity.Senior;
 import com.example.senioron.domain.senior.repository.SeniorRepository;
 import com.example.senioron.domain.permission.support.SeniorLocationSharingValidator;
+import com.example.senioron.domain.permission.repository.SeniorPermissionSettingRepository;
 import com.example.senioron.domain.user.entity.User;
 import com.example.senioron.domain.user.repository.UserRepository;
 import com.example.senioron.global.apiPayload.code.ErrorCode;
@@ -58,6 +59,7 @@ public class EventService {
     private final FamilyMemberRepository familyMemberRepository;
     private final MeterRegistry meterRegistry;
     private final SeniorLocationSharingValidator seniorLocationSharingValidator;
+    private final SeniorPermissionSettingRepository seniorPermissionSettingRepository;
 
     /**
      * SOS 이벤트와 인앱 알림을 먼저 커밋하고, FCM은 전용 풀에서 비동기로 발송한다.
@@ -65,10 +67,10 @@ public class EventService {
      */
     public SosEventResponse createSosEvent(User user, SosEventRequest req){
         validateParent(user);
-        validateLocationSharing(user);
+        boolean locationSharingAllowed = isLocationSharingAllowed(user);
         EventService self = applicationContext.getBean(EventService.class);
         if (req.getClientEventId() != null) {
-            Optional<SosEventResponse> replay = self.findSosReplay(user, req.getClientEventId());
+            Optional<SosEventResponse> replay = self.findSosReplay(user, req.getClientEventId(), locationSharingAllowed);
             if (replay.isPresent()) return replay.get();
         }
         try {
@@ -76,7 +78,7 @@ public class EventService {
             return SosEventResponse.of(creation.event(), creation.notificationResult());
         } catch (DataIntegrityViolationException failure) {
             if (req.getClientEventId() != null) {
-                Optional<SosEventResponse> replay = self.findSosReplay(user, req.getClientEventId());
+                Optional<SosEventResponse> replay = self.findSosReplay(user, req.getClientEventId(), locationSharingAllowed);
                 if (replay.isPresent()) return replay.get();
             }
             throw failure;
@@ -84,23 +86,28 @@ public class EventService {
     }
 
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
-    public Optional<SosEventResponse> findSosReplay(User user, String clientEventId) {
+    public Optional<SosEventResponse> findSosReplay(User user, String clientEventId, boolean locationSharingAllowed) {
         return eventRepository.findByTriggeredUser_UsersIdAndClientEventIdAndEventType(
                 user.getUsersId(), clientEventId, EventType.SOS)
-                .map(event -> SosEventResponse.replay(event, SosAddressLookupService.PENDING_ADDRESS));
+                .map(event -> SosEventResponse.replay(
+                        event,
+                        locationSharingAllowed ? SosAddressLookupService.PENDING_ADDRESS : null,
+                        locationSharingAllowed
+                ));
     }
 
     @Transactional
     public SosEventCreation saveSosEvent(User user, SosEventRequest req){
+        boolean locationSharingAllowed = isLocationSharingAllowed(user);
         Event event = Event.builder()
                 .user(user)
                 .triggeredUser(user)
                 .senior(resolveSenior(user))
                 .deviceBattery(req.getDeviceBattery())
                 .eventType(EventType.SOS)
-                .latitude(req.getLatitude())
-                .longitude(req.getLongitude())
-                .address(SosAddressLookupService.PENDING_ADDRESS)
+                .latitude(locationSharingAllowed ? req.getLatitude() : null)
+                .longitude(locationSharingAllowed ? req.getLongitude() : null)
+                .address(locationSharingAllowed ? SosAddressLookupService.PENDING_ADDRESS : null)
                 .clientEventId(req.getClientEventId())
                 .build();
 
@@ -120,28 +127,35 @@ public class EventService {
         });
 
         // 롤백 시 조회하지 않으며, 커밋 후 주소 조회 결과를 기다리지 않고 발송한다.
-        applicationContext.publishEvent(new SosAddressLookupRequested(
-                savedEvent.getEventId(), savedEvent.getLatitude(), savedEvent.getLongitude()));
+        if (locationSharingAllowed) {
+            applicationContext.publishEvent(new SosAddressLookupRequested(
+                    savedEvent.getEventId(), savedEvent.getLatitude(), savedEvent.getLongitude()));
+        }
 
         return new SosEventCreation(savedEvent, notificationResult);
     }
 
     public InactivityResponse createInactivityEvent(User user, InactivityRequest req){
         validateParent(user);
-        validateLocationSharing(user);
+        if (!isInactivityDetectionEnabled(user)) {
+            return null;
+        }
+        boolean locationSharingAllowed = isLocationSharingAllowed(user);
         EventService self = applicationContext.getBean(EventService.class);
         if (req.getClientEventId() != null) {
-            Optional<InactivityResponse> replay = self.findInactivityReplay(user, req.getClientEventId());
+            Optional<InactivityResponse> replay = self.findInactivityReplay(
+                    user, req.getClientEventId(), locationSharingAllowed);
             if (replay.isPresent()) return replay.get();
         }
-        String address = req.getLatitude() != null && req.getLongitude() != null
+        String address = locationSharingAllowed && req.getLatitude() != null && req.getLongitude() != null
                 ? geocodingClient.reverseGeocode(req.getLatitude(), req.getLongitude())
                 : null;
         try {
             return self.saveInactivityEvent(address, user, req);
         } catch (DataIntegrityViolationException failure) {
             if (req.getClientEventId() != null) {
-                Optional<InactivityResponse> replay = self.findInactivityReplay(user, req.getClientEventId());
+                Optional<InactivityResponse> replay = self.findInactivityReplay(
+                        user, req.getClientEventId(), locationSharingAllowed);
                 if (replay.isPresent()) return replay.get();
             }
             throw failure;
@@ -149,22 +163,26 @@ public class EventService {
     }
 
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
-    public Optional<InactivityResponse> findInactivityReplay(User user, String clientEventId) {
+    public Optional<InactivityResponse> findInactivityReplay(
+            User user, String clientEventId, boolean locationSharingAllowed
+    ) {
         return eventRepository.findByTriggeredUser_UsersIdAndClientEventIdAndEventType(
-                user.getUsersId(), clientEventId, EventType.INACTIVITY).map(InactivityResponse::replay);
+                user.getUsersId(), clientEventId, EventType.INACTIVITY)
+                .map(event -> InactivityResponse.replay(event, locationSharingAllowed));
     }
 
     @Transactional
     public InactivityResponse saveInactivityEvent(String address, User user, InactivityRequest req){
+        boolean locationSharingAllowed = isLocationSharingAllowed(user);
         Event event = Event.builder()
                 .user(user)
                 .triggeredUser(user)
                 .senior(resolveSenior(user))
                 .deviceBattery(req.getDeviceBattery())
                 .eventType(EventType.INACTIVITY)
-                .latitude(req.getLatitude())
-                .longitude(req.getLongitude())
-                .address(address)
+                .latitude(locationSharingAllowed ? req.getLatitude() : null)
+                .longitude(locationSharingAllowed ? req.getLongitude() : null)
+                .address(locationSharingAllowed ? address : null)
                 .lastSeenAt(req.getLastSeenAt())
                 .clientEventId(req.getClientEventId())
                 .build();
@@ -285,7 +303,7 @@ public class EventService {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
         validateAccess(user, event);
-        return EventDetailResponse.of(event);
+        return EventDetailResponse.of(event, isLocationVisible(event));
     }
 
     private void validateAccess(User principal, Event event) {
@@ -309,11 +327,31 @@ public class EventService {
         return senior;
     }
 
+    private boolean isLocationSharingAllowed(User user) {
+        Senior senior = resolveSenior(user);
+        return senior == null || seniorLocationSharingValidator.isLocationSharingAllowed(senior);
+    }
+
     private void validateLocationSharing(User user) {
         Senior senior = resolveSenior(user);
         if (senior != null) {
             seniorLocationSharingValidator.validate(senior);
         }
+    }
+
+    private boolean isInactivityDetectionEnabled(User user) {
+        Senior senior = resolveSenior(user);
+        return senior == null || seniorPermissionSettingRepository.findById(senior.getSeniorId())
+                .map(setting -> Boolean.TRUE.equals(setting.getInactivityDetectionEnabled()))
+                .orElse(true);
+    }
+
+    private boolean isLocationVisible(Event event) {
+        if (event.getEventType() != EventType.SOS && event.getEventType() != EventType.INACTIVITY) {
+            return true;
+        }
+        Senior senior = event.getSenior();
+        return senior != null && seniorLocationSharingValidator.isLocationSharingAllowed(senior);
     }
 
     private void validateParent(User user) {

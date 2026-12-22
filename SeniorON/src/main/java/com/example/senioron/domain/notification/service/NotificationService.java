@@ -603,7 +603,7 @@ public class NotificationService {
             parentUser = userRepository.findById(parentUser.getUsersId()).orElse(parentUser);
         }
 
-        if (Boolean.FALSE.equals(parentUser.getLocationInfoAgreed())) {
+        if (!Boolean.TRUE.equals(parentUser.getLocationInfoAgreed())) {
             throw new BusinessException(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
         }
     }

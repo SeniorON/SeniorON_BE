@@ -71,6 +71,7 @@ class SeniorPermissionSettingControllerIntegrationTest {
         mvc = MockMvcBuilders.webAppContextSetup(webContext).addFilters(securityFilter).build();
         child = user("child", Role.CHILD);
         parent = user("parent", Role.PARENT);
+        parent.updateLocationInfoAgreement(true);
         Family family = family("family");
         member(child, family, ManagerType.PRIMARY);
         member(parent, family, ManagerType.NONE);
@@ -222,20 +223,52 @@ class SeniorPermissionSettingControllerIntegrationTest {
     }
 
     @Test
-    void withdrawnLocationInfoConsentBlocksLocationSharingSettingReadAndEnable() throws Exception {
+    void withdrawnLocationInfoConsentAllowsSettingReadButBlocksLocationSharingEnable() throws Exception {
         User consentWithdrawnParent = users.findById(parent.getUsersId()).orElseThrow();
         consentWithdrawnParent.updateLocationInfoAgreement(false);
         users.saveAndFlush(consentWithdrawnParent);
+        settings.saveAndFlush(SeniorPermissionSetting.builder()
+                .senior(senior)
+                .locationEnabled(false)
+                .inactivityDetectionEnabled(true)
+                .build());
         entityManager.clear();
 
         mvc.perform(get(path(senior)).header("Authorization", auth(child)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED.getCode()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.locationEnabled").value(false))
+                .andExpect(jsonPath("$.data.inactivityDetectionEnabled").value(true));
 
         mvc.perform(patch(myPath())
                         .header("Authorization", auth(parent))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"locationEnabled\":true}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED.getCode()));
+    }
+
+    @Test
+    void missingLocationInfoConsentCreatesLocationSharingOffAndBlocksLocationApis() throws Exception {
+        User parentWithoutConsent = users.findById(parent.getUsersId()).orElseThrow();
+        parentWithoutConsent.updateLocationInfoAgreement(null);
+        users.saveAndFlush(parentWithoutConsent);
+        entityManager.clear();
+
+        mvc.perform(get(path(senior)).header("Authorization", auth(child)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.locationEnabled").value(false))
+                .andExpect(jsonPath("$.data.inactivityDetectionEnabled").value(true));
+
+        mvc.perform(patch(myPath())
+                        .header("Authorization", auth(parent))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locationEnabled\":true}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED.getCode()));
+
+        mvc.perform(get("/api/devices/location")
+                        .header("Authorization", auth(child))
+                        .param("seniorId", senior.getSeniorId().toString()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED.getCode()));
     }

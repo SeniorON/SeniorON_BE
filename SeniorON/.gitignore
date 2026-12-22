@@ -6,6 +6,9 @@ build/
 !**/src/test/**/build/
 .env
 
+# 개인 로컬 DB 및 Spring 오버라이드 설정
+.senioron-local/
+
 ### STS ###
 .apt_generated
 .classpath

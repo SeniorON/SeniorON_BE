@@ -39,6 +39,10 @@ public class EventDetailResponse {
     private Boolean isDangerous;         // RISK_LINK 전용
 
     public static EventDetailResponse of(Event event) {
+        return of(event, true);
+    }
+
+    public static EventDetailResponse of(Event event, boolean locationVisible) {
         return EventDetailResponse.builder()
                 .eventId(event.getEventId())
                 .eventType(event.getEventType())
@@ -46,9 +50,9 @@ public class EventDetailResponse {
                 .senderName(event.getTriggeredUser().getName())
                 .occurredAt(toOffsetDateTime(event.getEventType() == EventType.OUTING_RETURN
                         ? event.getOutingOccurredAt() : event.getCreatedAt()))
-                .address(event.getAddress())
-                .latitude(event.getLatitude())
-                .longitude(event.getLongitude())
+                .address(locationVisible ? event.getAddress() : null)
+                .latitude(locationVisible ? event.getLatitude() : null)
+                .longitude(locationVisible ? event.getLongitude() : null)
                 .deviceBattery(event.getDeviceBattery())
                 .phase(event.getPhase())
                 .detectionType(event.getDetectionType())
