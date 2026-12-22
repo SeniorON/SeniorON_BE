@@ -1,5 +1,6 @@
 package com.example.senioron.domain.permission.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.InstanceOfAssertFactories.type;
@@ -35,6 +36,21 @@ class SeniorLocationSharingValidatorTest {
                 .asInstanceOf(type(BusinessException.class))
                 .extracting(BusinessException::getCode)
                 .isEqualTo(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+        assertThat(validator.isLocationSharingAllowed(senior)).isFalse();
+    }
+
+    @Test
+    void rejectsLocationAccessWithConsentErrorWhenLocationInfoConsentIsNotRecorded() {
+        User parent = parent(null);
+        Senior senior = senior(parent);
+
+        given(userRepository.findById(parent.getUsersId())).willReturn(Optional.of(parent));
+
+        assertThatThrownBy(() -> validator.validate(senior))
+                .asInstanceOf(type(BusinessException.class))
+                .extracting(BusinessException::getCode)
+                .isEqualTo(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+        assertThat(validator.isLocationSharingAllowed(senior)).isFalse();
     }
 
     @Test
@@ -72,7 +88,7 @@ class SeniorLocationSharingValidatorTest {
         assertThatCode(() -> validator.validate(senior)).doesNotThrowAnyException();
     }
 
-    private User parent(boolean locationInfoAgreed) {
+    private User parent(Boolean locationInfoAgreed) {
         return User.builder()
                 .usersId(1L)
                 .role(Role.PARENT)

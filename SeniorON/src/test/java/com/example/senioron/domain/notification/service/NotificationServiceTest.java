@@ -95,6 +95,7 @@ class NotificationServiceTest {
                 .usersId(PARENT_ID)
                 .family(family)
                 .role(Role.PARENT)
+                .locationInfoAgreed(true)
                 .build();
         senior = Senior.builder()
                 .seniorId(SENIOR_ID)
@@ -309,6 +310,25 @@ class NotificationServiceTest {
     @Test
     void outingReturnCannotBeEnabledWhenSeniorHasNotAgreedToLocationInfo() {
         parent.updateLocationInfoAgreement(false);
+        senior = Senior.builder().seniorId(SENIOR_ID).family(family).registeredBy(child)
+                .parentUser(parent).latitude(37.5665).longitude(126.9780).build();
+        given(seniorRepository.findById(SENIOR_ID)).willReturn(Optional.of(senior));
+        given(userRepository.findById(PARENT_ID)).willReturn(Optional.of(parent));
+        childSetting.updateOutingReturnEnabled(false);
+
+        assertThatThrownBy(() -> notificationService.updateSetting(
+                CHILD_ID, SENIOR_ID, NotificationSettingType.OUTING_RETURN, true
+        ))
+                .asInstanceOf(type(BusinessException.class))
+                .extracting(BusinessException::getCode)
+                .isEqualTo(ErrorCode.LOCATION_INFO_CONSENT_REQUIRED);
+
+        assertThat(childSetting.getOutingReturnEnabled()).isFalse();
+    }
+
+    @Test
+    void outingReturnCannotBeEnabledWhenLocationInfoConsentIsNotRecorded() {
+        parent.updateLocationInfoAgreement(null);
         senior = Senior.builder().seniorId(SENIOR_ID).family(family).registeredBy(child)
                 .parentUser(parent).latitude(37.5665).longitude(126.9780).build();
         given(seniorRepository.findById(SENIOR_ID)).willReturn(Optional.of(senior));
