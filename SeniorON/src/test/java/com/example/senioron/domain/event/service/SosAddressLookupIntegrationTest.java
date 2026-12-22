@@ -81,7 +81,8 @@ class SosAddressLookupIntegrationTest {
         senior = transactionTemplate.execute(status -> {
             Family family = familyRepository.save(Family.builder().seniorCode("SOS-ADDRESS").build());
             User parent = userRepository.save(User.builder()
-                    .loginId("address-parent").name("부모님").role(Role.PARENT).family(family).build());
+                    .loginId("address-parent").name("부모님").role(Role.PARENT).family(family)
+                    .locationInfoAgreed(true).build());
             User child = userRepository.save(User.builder()
                     .loginId("address-child").name("자녀").role(Role.CHILD).family(family).build());
             familyMemberRepository.save(FamilyMember.builder()
@@ -237,6 +238,24 @@ class SosAddressLookupIntegrationTest {
             assertThat(saved.getLatitude()).isEqualByComparingTo(LATITUDE);
             assertThat(saved.getLongitude()).isEqualByComparingTo(LONGITUDE);
         });
+    }
+
+    @Test
+    void missingLocationInfoConsentCreatesSosWithoutLocation() {
+        transactionTemplate.executeWithoutResult(status -> userRepository.findById(senior.getUsersId())
+                .orElseThrow()
+                .updateLocationInfoAgreement(null));
+
+        var response = eventService.createSosEvent(senior, sosRequest());
+
+        assertThat(response.getAddress()).isNull();
+        assertThat(response.getLatitude()).isNull();
+        assertThat(response.getLongitude()).isNull();
+        var saved = eventRepository.findById(response.getId()).orElseThrow();
+        assertThat(saved.getAddress()).isNull();
+        assertThat(saved.getLatitude()).isNull();
+        assertThat(saved.getLongitude()).isNull();
+        verifyNoInteractions(geocodingClient);
     }
 
     private SosEventRequest sosRequest() {
