@@ -1,4 +1,8 @@
 spring:
+  # 파일이 있는 개발자만 개인 파일 DB 설정으로 덮어쓴다.
+  config:
+    import: optional:file:./.senioron-local/application-local-persist.yml
+
   flyway:
     enabled: false
 
