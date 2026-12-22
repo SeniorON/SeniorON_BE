@@ -154,6 +154,16 @@ class SeniorPermissionSettingServiceTest {
     }
 
     @Test
+    void missingLocationConsentCreatesLocationSharingOffByDefault() {
+        assertDefaultSettingHasLocationSharingDisabled(null);
+    }
+
+    @Test
+    void withdrawnLocationConsentCreatesLocationSharingOffByDefault() {
+        assertDefaultSettingHasLocationSharingDisabled(false);
+    }
+
+    @Test
     void locationConsentWithdrawalBlocksEnablingLocationSharing() {
         User parent = User.builder().usersId(USER_ID).role(Role.PARENT).locationInfoAgreed(false).build();
         Senior senior = Senior.builder().seniorId(SENIOR_ID).parentUser(parent).build();
@@ -266,5 +276,26 @@ class SeniorPermissionSettingServiceTest {
                 .extracting(BusinessException::getCode)
                 .isEqualTo(ErrorCode.SENIOR_PERMISSION_SETTING_UPDATE_EMPTY);
         verifyNoInteractions(settingRepository, seniorRepository, familyMemberRepository);
+    }
+
+    private void assertDefaultSettingHasLocationSharingDisabled(Boolean locationInfoAgreed) {
+        User child = User.builder().usersId(USER_ID).role(Role.CHILD).build();
+        User parent = User.builder().usersId(3L).role(Role.PARENT)
+                .locationInfoAgreed(locationInfoAgreed).build();
+        Family family = Family.builder().build();
+        Senior senior = Senior.builder().seniorId(SENIOR_ID).family(family).parentUser(parent).build();
+
+        given(userRepository.findById(USER_ID)).willReturn(Optional.of(child));
+        given(userRepository.findById(parent.getUsersId())).willReturn(Optional.of(parent));
+        given(seniorRepository.findById(SENIOR_ID)).willReturn(Optional.of(senior));
+        given(familyMemberRepository.existsByUserAndFamily(child, family)).willReturn(true);
+        given(settingRepository.findById(SENIOR_ID)).willReturn(Optional.empty());
+        given(settingRepository.saveAndFlush(org.mockito.ArgumentMatchers.any(SeniorPermissionSetting.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+
+        SeniorPermissionSettingResponse response = service.getSetting(child, SENIOR_ID);
+
+        assertThat(response.locationEnabled()).isFalse();
+        verify(settingRepository).saveAndFlush(org.mockito.ArgumentMatchers.any(SeniorPermissionSetting.class));
     }
 }
